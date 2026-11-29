@@ -43,6 +43,13 @@
 - 기록실 `LR` / `BOND_COND`에 시지프 인연 칸을 추가한다: 연인·보호·동행·벗(아네트/팔레트) 4~5칸. 조건 문구는 기존 `redgod` 칸과 같은 형식.
 - 칭호(기존 11개와 겹치지 않게)는 [미정]: 사용자가 정한다.
 
+## 3-6. 데이터 골격 구현 현황 (2026-11-29, 로컬 미커밋)
+- 설정: `CFG.sis.bond:false`(끔), `olFull:3`(원레그 신발 성공 횟수), `bondNames`.
+- 데이터: `D.bond.routes`에 `redcare` · `sis_ol` · `sis_ann` · `sis_pal`(`sis:true`, `noWed:true`, `sisOffer`로 2막 끝 선택지 문구). 문장은 모두 `[초안 대기]`이고, 팔레트 줄기에는 `sister:true`만 표시(언니 사건은 아직 없음).
+- 엔진: 2막 끝 선택지를 `sisBondOffers`로 일반화(붉은 신 연인 `redgod`는 기존대로). 결과 fx `sisBond`가 `ch.bond`를 만든다. `noWed` 줄기는 단계 3편 뒤 청혼 대신 「곁에 남는다」(결혼·아이 없음, `companion`). `bondRouteOf` 수정은 필요 없었다(인연을 직접 만들기 때문).
+- 기록실: `sis` 줄기는 `CFG.sis.bond`를 켜기 전까지 목록에서 숨긴다.
+- 아직 없음: 떠남 사건 1편, 칭호 연결, 팔레트 동행·마네킹 언니 사건, 신발 스택의 화면 표시, 문장, 번역.
+
 ## 4. 작업 순서 [제안]
 1. 이 문서 확정(사용자).
 2. `data` 골격: `D.bond.routes.sis`(variants 5)와 빈 steps, `bondRouteOf` 연결, 2막 마지막 사건 일반화. `check` 통과 확인.

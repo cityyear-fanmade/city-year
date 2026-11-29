@@ -1290,6 +1290,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function applyFx(ch,fx){
     const s=ch.stats,chips=[];
     if(fx.sisRole){(ch.sisAct=ch.sisAct||{}).role=fx.sisRole}
+    if(fx.sisBond){const rk=fx.sisBond,sd_=ch.sisDone||{},nm=rk==='redcare'?(sd_.name||'붉은 것'):((CFG.sis.bondNames||{})[rk]||'곁의 사람');ch.sisBond=rk;ch.bond={st:'met',route:rk,variant:0,name:nm,step:0,tries:0,love:1,since:ch.year||73,next:(ch.year||73)+2,saved:false,kids:[]};chips.push(`인연 · ${nm}`)}
     if(fx.sisLover){ch.sisLover=1;const nm=(ch.sisDone&&ch.sisDone.name)||'붉은 것';ch.bond={st:'met',route:'redgod',variant:0,name:nm,step:0,tries:0,love:1,since:ch.year||60,next:(ch.year||60)+2,saved:false,kids:[]};chips.push(`인연 · ${nm}`)}
     if(fx.sisWalk){(ch.sisAct=ch.sisAct||{}).walk=((ch.sisAct||{}).walk||0)+1}
     if(fx.sisTitle){ch.titles=ch.titles||[];if(!ch.titles.includes(fx.sisTitle)){ch.titles.push(fx.sisTitle);(ch.titleLog=ch.titleLog||[]).push(fx.sisTitle);chips.push('칭호 · '+fx.sisTitle)}}
@@ -2084,7 +2085,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       {l:P.giveL,h:P.giveH,ok:{t:giveT,fx:deathFx}}]}}
   function bondEvent(G){
     const ch=G.ch,b=ch.bond,y=G.year,B=bondTx(ch);
-    if(!B||(ch.distForm&&!(ch.sisLover&&ch.distForm.dept))||(ch.job&&!(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter')))||!b)return null;   /* 붉은 신과 맺은 연인 인연은 백화점의 뒤틀림이어도 이어진다 */
+    if(!B||(ch.distForm&&!((ch.sisLover||ch.sisBond)&&ch.distForm.dept))||(ch.job&&!(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter')))||!b)return null;   /* 붉은 신과 맺은 연인 인연은 백화점의 뒤틀림이어도 이어진다 */
     const R=bondData(ch);if(!R)return null;
     if(b.companion&&b.st==='met')return null;   // 청혼하지 않고 곁에 남은 인연(헤르메스): 더 이상 인연 사건이 없다
     if(b.st==='married'||b.st==='lost'){
@@ -2129,6 +2130,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         {l:bondFill(S.a,b),h:`인연 +1 · 정신력 +${BD.loveMind}`,ok:{t:resT(S.at,B.stepATs,B.stepAT),fx:{bondLove:1}}},
         {l:bondFill(S.b,b),h:'변화 없음',ok:{t:resT(S.bt,B.stepBTs,B.stepBT),fx:{}}}]};
     }
+    /* 청혼 없이 곁에 남는 줄기(시지프 인연: 원레그·아네트·팔레트·붉은 신 보호): 단계가 끝나면 곁에 남을지만 정한다. 결혼과 아이는 없다 */
+    if(R.noWed)return {t:R.propose.t,x:bondFill(R.propose.x,b),c:[{l:R.stayL||'곁에 남는다',h:'결혼과 아이는 없다 · 곁에 남는다',ok:{t:bondFill(R.stayT||'{n}은 곁에 남았다.',b),fx:{hermCompanion:true}}}]};
     /* 인연 이벤트를 하나도 쌓지 않았다면 상대는 관심이 없다: 청혼 자리가 열리지 않고 조용히 떠난다 */
     /* 검은 가면: 청혼은 상대가 먼저 한다. 플레이어는 받을지 미룰지만 고른다. 미뤄도 기회가 줄지 않고 상대는 떠나지 않는다 */
     if(ch.o&&ch.o.key==='blackmask'){const n=b.bmAsk||0,x0=bondFill(R.propose.x,b),x1=bondFill('{n}이 먼저 말을 꺼냈다. 함께 살자고 했다.',b);
@@ -2863,7 +2866,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fac==='rouge'){if(R&&R.alive){red=sisRedKey(ch);sisRedDead(ch,red)}else red='buffet'}
     if(fac==='noir'){red=R&&R.state==='slain'?'slain':(R?'left':'none')}
     out=fac==='kaki'?'kaki':fac==='rouge'?(red==='with'?'with':'buffet'):(red==='slain'?'slain':'left');
-    ch.sisDone={fac,rel:R?sisRelOf(R):'none',ol:!!sv.ol,ann:!!sv.ann,pal:!!sv.pal,tr:Object.assign({},sv.tr||{}),fit:sv.fit||0,red,inq:sv.inq||0,name:R&&R.name||'',grade:sisGrade(ch),hard:!!ch.hard};
+    ch.sisDone={fac,rel:R?sisRelOf(R):'none',ol:!!sv.ol,olN:sv.olN||0,ann:!!sv.ann,pal:!!sv.pal,tr:Object.assign({},sv.tr||{}),fit:sv.fit||0,red,inq:sv.inq||0,name:R&&R.name||'',grade:sisGrade(ch),hard:!!ch.hard};
     sv.collapsed=true;chips.push(Z.out[out]);
     ch.titles=ch.titles||[];if(!ch.titles.includes(Z.title)){ch.titles.push(Z.title);(ch.titleLog=ch.titleLog||[]).push(Z.title);chips.push('칭호 · '+Z.title)}
     if(red==='with'){const nm=R.name||'붉은 신';addStats(ch.stats,{maxHp:20,atk:2});ch.hp+=20;(ch.relics=ch.relics||[]).push('동행 · '+nm);ch.flags=ch.flags||{};ch.flags.sisRed=nm;chips.push(`동행 · ${nm} · 최대 HP +20 · 공격 +2`)}
@@ -3044,7 +3047,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     }
     if(sv.st==='hunt'){
       {const z0=D.sisyphus.zones.find(x=>x.id===sv.hunt)||sisZones(ch)[0],L=(D.sisyphus.floorEv||{})[z0.id];
-        if(L&&sv.evDay!==sv.turn&&sv.floorPass!==sv.turn){sv.floorPass=sv.turn;const okE=e=>!(sv.floorSeen&&sv.floorSeen[e.id])&&sv.turn>=e.from&&sv.turn<=e.to&&(!e.fac||e.fac===sv.fac)&&!(e.skipOl&&sv.ol),fe=L.find(e=>e.fac&&okE(e))||L.find(okE);   /* 소속 전용 사건(원레그의 독설 등)을 일반 사건보다 먼저 고른다: 목록 순서 때문에 뒤로 밀려 거의 안 나오던 문제 */
+        if(L&&sv.evDay!==sv.turn&&sv.floorPass!==sv.turn){sv.floorPass=sv.turn;const okE=e=>!(sv.floorSeen&&sv.floorSeen[e.id])&&sv.turn>=e.from&&sv.turn<=e.to&&(!e.fac||e.fac===sv.fac)&&!(e.skipOl&&sv.ol&&!(CFG.sis.bond&&(sv.olN||0)<CFG.sis.olFull)),fe=L.find(e=>e.fac&&okE(e))||L.find(okE);   /* 소속 전용 사건(원레그의 독설 등)을 일반 사건보다 먼저 고른다: 목록 순서 때문에 뒤로 밀려 거의 안 나오던 문제 */
           if(fe&&d(100)<=CS.floorChance){const okc=c=>(!c.needDye||sv.dyes.length>=c.needDye)&&(!c.needMat||Object.entries(c.needMat).every(([k,n])=>(sv.mat[k]||0)>=n)),miss=fe.c.filter(c=>!okc(c)).map(c=>`「${c.l}」은 ${[c.needDye?`염료 ${c.needDye}병`:'',...Object.entries(c.needMat||{}).map(([k,n])=>`${S_.mats[k].n} ${n}`)].filter(Boolean).join(' · ')}이(가) 있어야 고를 수 있다`);
           return {type:'event',ev:{t:fe.t,x:fe.x+(miss.length?'\n\n('+miss.join(' · ')+')':''),c:fe.c.filter(okc).map(c=>Object.assign({},c))}}}}}
       const z=D.sisyphus.zones.find(x=>x.id===sv.hunt)||sisZones(ch)[0],bosses=z.foes.filter(f=>D.enemies[f].tier==='boss'),norm=z.foes.filter(f=>D.enemies[f].tier!=='boss');
@@ -3450,6 +3453,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(bd&&bd.name&&!ch.famBind){const kid=((bd.kids||[]).find(k=>k&&k.n)||{}).n,FM={early:`곁에 있던 ${bd.name}이(가) 불러 주던 이름은 해가 지나도 입에 남아 있다.`,mid:`${bd.name}의 얼굴은 흐려졌지만 그 목소리가 부르던 이름은 아직 남아 있다.${kid?` ${kid}의 이름도 같은 자리에 놓여 있다.`:''}`,late:`${bd.name}${kid?`과(와) ${kid}`:''}의 이름을 마지막으로 불러 본 것이 언제인지 이제 헤아려지지 않는다.`};fam=' '+FM[era]}
     const wp=one(w);
     return {t:`${m*100}해가 지났다 · 세월의 풍경`,x:`${wp} ${tl}${fam}`,xs:[wp,tl].concat(fam?[fam.trim()]:[]),c:[{l:'지나온 세월을 돌아본다',h:`변화의 파편 +${CFG.accel.change.story} (지금 ${(ch.chgShard||0)}개)`,ok:{t:'돌아본 자리가 몸 안쪽으로 접혀 들어갔다.',fx:{accelStory:m}}}]}}
+  /* 시지프 2막 끝(73년차)에서 맺을 수 있는 인연: 붉은 신 보호(아이 쪽) · 원레그(신발 성공이 찬 경우) · 아네트 · 팔레트. 문구는 인연 줄기 데이터(sisOffer)에 있고, 끄면(CFG.sis.bond) 나오지 않는다 */
+  function sisBondOffers(ch,Ac,sd){
+    if(!CFG.sis.bond||ch.sisBond||ch.bond)return [];
+    const rts=(D.bond&&D.bond.routes)||{},out=[],add=rk=>{const R=rts[rk];if(R&&R.sisOffer)out.push({route:rk,l:R.sisOffer.l,t:R.sisOffer.t})};
+    if(Ac.key==='red'&&Ac.role==='child')add('redcare');
+    if(Ac.key==='ol'&&(sd.olN||0)>=CFG.sis.olFull)add('sis_ol');
+    if(Ac.key==='friend'){if(sd.ann)add('sis_ann');if(sd.pal)add('sis_pal')}
+    return out}
   function advanceYear(G){
     {const c1=G.ch,A2=c1&&c1.sisEnd&&!c1.sis&&c1.sisDone&&(!CFG.sis.share||CFG.sis.act2)&&D.sisyphus.act2;
       if(A2&&G.year>=56&&G.year<=55+A2.length){const e=A2[G.year-56];(c1.outSeen=c1.outSeen||{});
@@ -3460,8 +3471,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
           const hint=(G.year===58&&Ac.key==='red'&&(Ac.walk||0)>=1)?'\n연기 속을 걸어 본 적이 있는 몸이라, 곁의 붉은 것도 손을 먼저 내밀려는 듯하다.':'';
           if(Ac.key==='red'&&!Ac.role){Ac.role=sd.rel==='love'?'spouse':'child'}
           const cs=(e.choices?(Ac.key==='red'?[Object.assign({},(Ac.role==='spouse'?e.choices.red[0]:e.choices.red[1]),{l:'이어서'})]:e.choices.default):e.c);
-          const love=G.year===55+A2.length&&Ac.key==='red'&&Ac.role==='spouse'&&!c1.sisLover;
-          return {type:'event',ev:{sc:G.year>=68?'rain3':G.year>=64?'rain2':'rain',t:`${e.t} · ${G.year}년차`,x:`${e.x}${vv?'\n\n'+vv:''}${hint}`,c:love?[{l:'인연을 맺는다',ok:{t:'붉은 것이 당신의 손을 잡았다. 이름 붙이지 않은 채 이어 온 관계에 처음으로 이름이 생겼다.',fx:{maxHp:20,sisTitle:'외곽에 닿은 사람',sisLover:1}}},{l:'각자의 길을 간다',ok:{t:'손을 놓지 않은 채 한동안 서 있었다. 그러다 천천히 놓았다.',fx:{maxHp:20,sisTitle:'외곽에 닿은 사람'}}}]:cs}}}}}
+          const last_=G.year===55+A2.length,love=last_&&Ac.key==='red'&&Ac.role==='spouse'&&!c1.sisLover,offs=last_&&!love?sisBondOffers(c1,Ac,sd):[];
+          return {type:'event',ev:{sc:G.year>=68?'rain3':G.year>=64?'rain2':'rain',t:`${e.t} · ${G.year}년차`,x:`${e.x}${vv?'\n\n'+vv:''}${hint}`,c:offs.length?[...offs.map(o=>({l:o.l,ok:{t:o.t,fx:{maxHp:20,sisTitle:'외곽에 닿은 사람',sisBond:o.route}}})),{l:'각자의 길을 간다',ok:{t:'손을 놓지 않은 채 한동안 서 있었다. 그러다 천천히 놓았다.',fx:{maxHp:20,sisTitle:'외곽에 닿은 사람'}}}]:love?[{l:'인연을 맺는다',ok:{t:'붉은 것이 당신의 손을 잡았다. 이름 붙이지 않은 채 이어 온 관계에 처음으로 이름이 생겼다.',fx:{maxHp:20,sisTitle:'외곽에 닿은 사람',sisLover:1}}},{l:'각자의 길을 간다',ok:{t:'손을 놓지 않은 채 한동안 서 있었다. 그러다 천천히 놓았다.',fx:{maxHp:20,sisTitle:'외곽에 닿은 사람'}}}]:cs}}}}}
     {const c0=G.ch,O=c0&&c0.sisEnd&&!c0.sis&&c0.sisDone&&D.sisyphus.outside&&D.sisyphus.outside[c0.sisDone.fac];
       if(O&&G.year>=53&&G.year<=55){const i=G.year-53;(c0.outSeen=c0.outSeen||{});if(!c0.outSeen[G.year]&&O[i]){c0.outSeen[G.year]=1;const e=O[i],r=c0.sisDone.red,vk=e.v?(c0.sisDone.fac==='rouge'?(r==='with'?'with':'buffet'):(r==='slain'?'slain':'left')):null;
         return {type:'event',ev:{t:`${e.t} · ${G.year}년차`,x:e.x+(vk&&e.v[vk]?'\n\n'+e.v[vk]:''),c:e.c}}}}}
