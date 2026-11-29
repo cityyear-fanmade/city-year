@@ -2121,7 +2121,15 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     }
     if(b.st!=='met')return null;
     if(y<b.next)return null;
-    b.next=y+bondGap();
+    b.next=y+(R.gap?R.gap[0]+d(R.gap[1]-R.gap[0]+1)-1:bondGap());   /* 시지프 인연 줄기는 91년차 안에 끝나도록 간격이 짧다 */
+    /* 언니가 곁에 있는 줄기(시지프 팔레트): 단계 사이에 언니(퍼티) 사건을 끼워 넣는다. 단계 3편 + 언니 4편을 차례로 낸다 */
+    if(R.sisterEv){const seq=[];R.steps.forEach((s,i)=>{seq.push({st:s});if(R.sisterEv[i])seq.push({sv:R.sisterEv[i]})});R.sisterEv.slice(R.steps.length).forEach(v=>seq.push({sv:v}));
+      const q=b.seq||0;
+      if(q<seq.length){b.seq=q+1;const it=seq[q];
+        if(it.st){const S=it.st;b.step++;return {t:S.t,x:bondFill(S.x,b),c:[{l:bondFill(S.a,b),h:`인연 +1 · 정신력 +${BD.loveMind}`,ok:{t:bondFill(S.at,b),fx:{bondLove:1}}},{l:bondFill(S.b,b),h:'변화 없음',ok:{t:bondFill(S.bt,b),fx:{}}}]}}
+        const V=it.sv,T=R.sisterTitle,good=(b.sis||0)>=((T&&T.need)||2),a={l:bondFill(V.a,b),h:V.ah||'',ok:{t:bondFill(V.final&&!good?V.at2:V.at,b),fx:Object.assign({},V.afx||{},V.final&&good&&T?{sisTitle:T.name}:{})}};
+        if(V.dc)a.check={s:null,dc:V.dc,pure:true},a.fail={t:bondFill(V.af,b),fx:V.affx||{}};
+        return {t:V.t,x:bondFill(V.x,b),c:[a,{l:bondFill(V.b,b),h:V.bh||'변화 없음',ok:{t:bondFill(V.bt,b),fx:V.bfx||{}}}]}}}
     if(b.step<BD.steps){
       const si=b.step,S=R.steps[si];b.step++;
       /* 선택 결과 문구: 그 사건(S.at/S.bt)에 적힌 것이 먼저, 없으면 단계별 문구 목록에서 무작위로 */
@@ -3882,6 +3890,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.kidOld&&ch.bond){const kk=(ch.bond.kids||[]).find(k=>k.n===fx.kidOld&&!k.dead);if(kk){kk.dead=fx.kidWhy||'old';kk.dieYear=ch.year||0;chips.push(`${kk.n} · 눈을 감았다`);loseMind(ch,BD.kid.oldMind,m=>chips.push(m))}}
     if(fx.infHome){ch.infHome=1;chips.push('외곽에 작은 집을 지었다')}
     if(fx.lakeOuter){chips.push('집은 짓지 않는다 · 호수에서 호수로 항해가 이어진다')}
+    if(fx.bondSis&&ch.bond){ch.bond.sis=Math.max(0,(ch.bond.sis||0)+fx.bondSis);chips.push(`퍼티와의 거리 ${fx.bondSis>0?'+':''}${fx.bondSis}`)}
     if(fx.bondLove&&ch.bond){ch.bond.love=(ch.bond.love||0)+1;const g_=gainMind(ch,BD.loveMind);chips.push('인연 +1'+(g_?` · 정신력 +${g_}`:''))}
     if(fx.warpChain&&D.warpChains&&D.warpChains[fx.warpChain]){const W=D.warpChains[fx.warpChain];ch.wChain={ids:W.ids.slice(),i:0,label:W.label,done:W.done,doneHid:W.doneHid,hid:W.hid};if(fx.warpChain==='blood')(ch.warpOnce=ch.warpOnce||[]).push('bloodhunt');chips.push(`${W.label} · 연전 ${W.ids.length}판 · 해가 넘어가지 않는다`)}
     if(fx.warpWpn&&ch.wtrain&&D.warpWeapons&&D.warpWeapons[fx.warpWpn]){ch.wFam=fx.warpWpn;ch.wPick=false;const w0=D.warpWeapons[fx.warpWpn][Math.max(0,Math.min(4,ch.fi||0))];equipUp(ch,structuredClone(w0));chips.push(`차원 무기 · ${w0.n} (${w0.e})`)}
