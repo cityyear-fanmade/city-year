@@ -1061,7 +1061,7 @@ export function startUI(E,app){
       [K.obey.n,'obey',`최대 ${CFG.hw.obey.cap}스택. 내 명중 −${CFG.hw.obey.hit}(스택당) · 흑수 부하가 거들 때마다 −1.`],
       ['덱 시너지','',`출혈·호흡·침잠·충전 키워드의 카드가 덱에 ${CFG.deckSyn.min}장 이상, 파열·화상 키워드의 카드가 덱에 ${CFG.deckSyn.mins.rupture}장 이상 있으면 전투에서 작은 보너스가 켜진다. 출혈·파열은 그 키워드를 거는 카드가 ${CFG.deckSyn.plus}씩 더 걸고, 호흡은 2라운드마다 줄어든다. 화상은 라운드 끝에 ${Math.round((1-CFG.deckSyn.burnKeep)*100)}%만 줄고, 침잠은 피해 감소가 한 단계 더 붙고, 충전은 맞아서 줄어드는 양이 ${CFG.deckSyn.chargeLoss} 줄고 전투를 충전 ${CFG.deckSyn.chargeStart}으로 시작한다.`],
       ['혈맥 · 르루주','',`충전 스택이 시지프 안의 르루주에게는 혈맥(최대 ${CFG.sis.rouge.vein.cap})이 된다. 맥동(체력 소모) 중에 쌓이고 맞아도 줄지 않는다. 쌓은 최고치로 공격 피해(${CFG.sis.rouge.vein.atk}당 +1), 라운드 시작 보호막(${CFG.sis.rouge.vein.shield}당 +1), 적중 회복(${CFG.sis.rouge.vein.heal}당 +1)이 전투가 끝날 때까지 유지된다.`,'sis'],
-      ['보존 · 르누아르','',`충전 스택이 시지프 안의 르누아르에게는 보존(최대 ${CFG.sis.noir.preserve.cap})이 된다. 지금 가진 만큼 라운드 시작 보호막(${CFG.sis.noir.preserve.shield}당 +1)과 공격 피해(${CFG.sis.noir.preserve.atk}당 +1)가 늘고, 쓰면 줄어든다. ${CFG.sis.noir.preserve.cap}이 되면 결정타 카드가 손패에 열린다.`,'sis'],
+      ['보존 · 르누아르','',`충전 스택이 시지프의 르누아르에게는 보존(최대 ${CFG.sis.noir.preserve.cap})이 된다. 지금 가진 만큼 라운드 시작 보호막(${CFG.sis.noir.preserve.shield}당 +1)과 공격 피해(${CFG.sis.noir.preserve.atk}당 +1)가 늘고, 쓰면 줄어든다. ${CFG.sis.noir.preserve.cap}이 되면 결정타 카드가 손패에 열린다.`,'sis'],
       ['관성 · 르카키','',`시지프 안의 르카키가 카드를 낼 때마다 쌓인다(카드마다 정해진 양, 최대 ${CFG.sis.inertia.cap}, 라운드마다 ${CFG.sis.inertia.decay} 감소). ${CFG.sis.inertia.rush} 이상이면 질주 상태가 되어 타마다 공격 피해 +${CFG.sis.inertia.dmg}, ${CFG.sis.inertia.spdPer}당 명중 계산 속도 +1이다.`,'sis'],
       ['기절','','이번 라운드 행동 불가, 회피 0.'],
       ['스택 상한','',`위에 따로 적지 않은 스택의 최대치는 ${CFG.stackCap}이다. 최대치를 넘겨 쌓으면 넘친 만큼은 사라진다. 방어 카드를 내면 내 출혈·파열이 1/4 줄어든다(적도 같다).`]
