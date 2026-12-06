@@ -23,7 +23,7 @@ export function startUI(E,app){
   const loadSave=()=>{try{const o=JSON.parse(store.get(SAVE)||'null');if(!(o&&o.G&&o.G.ch))return null;/* 보안: 가져온 세이브의 이름에서 HTML 문자를 지운다 */const cl=x=>typeof x==='string'?x.replace(/[<>&"']/g,''):x,ch=o.G.ch;ch.name=cl(ch.name);if(ch.bond)ch.bond.name=cl(ch.bond.name);if(ch.office)ch.office.name=cl(ch.office.name);return o}catch(e){return null}};
   /* 기록실: 만난 적·이긴 적·엔딩·타고난 것·최고 기록 */
   const REC='cityYearRecords',DAILYK='cityYearDaily';
-  const VERSION='v11.3.2';
+  const VERSION='v11.4.0';
   const loadDaily=()=>{try{const o=JSON.parse(store.get(DAILYK)||'{}');return o&&typeof o==='object'?o:{}}catch(e){return{}}};
   /* 시험판에서 "해금 규칙대로 보기"를 켜면 기록실·꾸미기가 실제 플레이어처럼 잠겨 보인다(시험장 4번 칸에서 바꾼다) */
   const realUnlock=()=>{try{return localStorage.getItem('cityYearRealUnlock')==='1'}catch(e){return false}};
@@ -180,7 +180,7 @@ export function startUI(E,app){
   /* 운영체제 공유 창은 휴대폰(터치 기기)에서만 연다. PC(특히 윈도)의 공유 창에는 로그인한 계정의 이메일 주소가 보여 방송에 노출될 수 있어서, PC에서는 파일을 바로 내려받게 한다 */
   const touchShare=()=>!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches);
   const HFXK='cityYearHitFx';let HFX=store.get(HFXK)||'mid';
-  const HFX_N={off:0,low:1,mid:2,high:3};let HFXFLIP=false;const HFXMK='cityYearHitFxM';let HFXM=store.get(HFXMK)||'each';
+  const HFX_N={off:0,low:1,mid:2,high:3};let HFXFLIP=false,HFXFIX=false;const HFXMK='cityYearHitFxM';let HFXM=store.get(HFXMK)||'each';
   /* 무기 이름으로 타격 모양을 고른다 (플레이어의 공격만. 맨손·기타는 키워드·무작위 모션) */
   const WMOT=[[/낫|발톱|손톱|팔$|부리|갈고리/,'claw'],[/십자가|쌍수|난무|대검/,'cross'],[/창|송곳|비수|권총|화살|작살|총$|탄/,'thrust'],[/망치|몽둥이|파이프|지휘봉|장갑|주먹|사슬|방패|책갈피/,'ring'],[/도$|검$|칼$|단도|장도|박도|언월도|톱$|검 |칼날/,'slash']];
   const WMOT2={궁니르:'thrust',레바테인:'slash',미미크리:'slash','다 카포':'ring',절대음감:'ring',금서:'ring',황혼:'slash',아라야시키:'slash',동부십검:'slash','붉은 눈':'ring','우주의 조각':'ring',후회:'ring',요정:'slash'};
@@ -198,11 +198,17 @@ export function startUI(E,app){
   const VFORM={a:'n_vi_slash',d:'n_vi_guard',p:'n_vi_pierce',s:'n_vi_snake'},LAEV={laev_sealed:0,laev_s1:1,laev_s2:2,laev:3};
   /* 공방 무기가 흡수한 것의 수: 녹인 히든 + 흡수한 유물 (1 · 4 · 7 · 10개에서 이펙트가 한 단계씩 변한다) */
   const wsAbs=g=>((g&&g.wsH)||0)+Object.keys((C&&C.ch&&C.ch.wsRelic)||{}).length;
+  /* 레바테인 A 카드별 이펙트: 카드 데이터에 필드를 두지 않고 카드 id로 구분한다 (타격형은 충격, 칼빵은 연속 찌르기, 필살기는 4회 베기+발차기) */
+  const LVA_FX={lvA_2:'n_lvAT',lvA_4:'n_lvAI1',lvA_6:'n_lvAI2',lvA_7:'n_lvAI3',lvA_8:'n_lvAI4',lvA_u:'n_lvAU'};let CIDM=null;
+  function lvaCardFx(e){let id=e.cid;if(!id){if(!(C&&C.ch&&C.ch.laevA)||!e.card)return '';if(!CIDM)CIDM=new Map(Object.entries(D.cards).map(([k,v])=>[v,k]));id=CIDM.get(e.card)}return LVA_FX[id]||''}
+  /* GPT가 만든 PNG 파츠(시험장 전용 window.LAEV_SPR): 사슬 감김 → 끊어짐 → 조각 흩어짐으로 봉인 해제 단계를 잇는다 */
+  const SPR_ON=()=>!!window.LAEV_SPR&&!(typeof LAB!=='undefined'&&LAB.spr===false);
+  const spr=(k,x,y,w,o={})=>`<img class="lvs" src="${window.LAEV_SPR[k]}" alt="" style="left:${x}%;top:${y}%;width:${w}px;--fx:${o.fx||1};--r:${o.r||0}deg;--s:${o.s||1};--t:${o.t||.5}s;--d:${o.d||0}ms;--tx:${o.tx||0}px;--ty:${o.ty||0}px">`;
   function weaponFx(wid,e,isP,gw0){
     if(!wid)return (isP&&C&&C.ch&&C.ch.hwando)?'n_rune':'';
     if(WFXM[wid])return WFXM[wid];
     if(wid==='ws_weapon'){const h=Math.min(10,wsAbs(gw0));return 'n_ws'+(h<=0?0:h<=3?1:h<=6?2:h<=9?3:4)}
-    if(wid in LAEV)return 'n_lev'+LAEV[wid];
+    if(wid in LAEV)return ((C&&C.ch&&C.ch.laevA)?'n_lvA':'n_lev')+LAEV[wid];
     const w=/^w_d(blade|scythe|gaunt)([1-5])$/.exec(wid);if(w)return 'n_warp'+w[2];
     if(wid==='w_violet_dagger')return VFORM[(C&&C.P&&C.P.form)||'a']||'n_vi_slash';
     if(wid==='w_durandal')return 'n_bs3';
@@ -221,7 +227,7 @@ export function startUI(E,app){
     const multi=HFXM==='last'&&e._g&&e._g.n>=3,lastHit=!multi||e._g.i===e._g.n-1,bigFx=big||(multi&&lastHit);
     let n=multi&&!lastHit?3:lv===1?0:lv===2?(bigFx?10:6):(bigFx?18:12);
     /* 방향: 공격한 쪽에서 맞은 쪽으로 베어 들어온다 (플레이어가 오른쪽 · 적이 왼쪽). 연달아 맞을 때는 위·아래로 번갈아 긋는다 */
-    HFXFLIP=!HFXFLIP;const fromRight=e.att==='P',pose=['/','\\','|'][Math.floor(Math.random()*3)],RD=Math.random(),rot=pose==='/'?-(24+RD*14):pose==='\\'?(24+RD*14):(HFXFLIP?1:-1)*(66+RD*10);
+    const FXFIX=HFXFIX||!!(C&&C.ch&&C.ch.laevA);HFXFLIP=FXFIX?false:!HFXFLIP;const fromRight=e.att==='P',pose=FXFIX?'/':['/','\\','|'][Math.floor(Math.random()*3)],RD=FXFIX?.5:Math.random(),rot=pose==='/'?-(24+RD*14):pose==='\\'?(24+RD*14):(HFXFLIP?1:-1)*(66+RD*10);
     const org=`${fromRight?'right':'left'} center`,sl0=(r,top,ex='')=>`<svg class="blade" viewBox="0 0 100 24" preserveAspectRatio="none" style="--c:${col};--rot:${Math.max(-82,Math.min(82,r))}deg;--w:${pose==='|'?44:84}%;--wm:${pose==='|'?120:210}px;--org:${org};--a0:inset(0 ${fromRight?'0 0 100%':'100% 0 0'});--top:${top}%;${ex}"><path class="bd" d="M0 18 Q44 -4 100 8 Q50 20 0 18Z"/><path class="bc" d="M6 17 Q46 9 94 8.5"/></svg>`,sl=(r,top,ex='')=>{const m=/animation-delay:(\d+)ms/.exec(ex);return sl0(r,top,ex)+(/--ng/.test(ex)?'':sl0(r,top,ex+`;--ng:1;animation-delay:${(m?+m[1]:0)+40}ms;animation-duration:.26s;filter:opacity(.3);margin-top:-4px`))};
     /* 모션: 새로 걸린 키워드와 타수로 고른다 (화상=불꽃 고리, 출혈=할퀴기, 파열=균열, 연타=할퀴기·X자, 그 밖에는 베기·찌르기·X자 중 무작위) */
     const kt=col===kwc('burn')||col===kwc('flame')?'burn':col===kwc('bleed')?'bleed':col===kwc('rupture')?'rupture':'';
@@ -232,7 +238,7 @@ export function startUI(E,app){
     /* 전용 모션: 기믹 무기는 무기마다 따로 그린다 (레바테인=해방 단계별, 발톱=흰 발톱자국, 미미크리=눈, 다 카포·궁니르=떨림, 검은 침묵의 장갑=나온 무기 번호별) */
     const gw=e.att==='P'&&C&&C.ch&&C.ch.gear&&C.ch.gear.weapon?C.ch.gear.weapon:null,wid=gw?gw.id:'',gl=/장갑 1d9 (\d)/.exec(e.note||'');
     const LST={laev_sealed:0,laev_s1:1,laev_s2:2,laev:3};
-    const gwid=e.att==='P'?wid:((Array.isArray(edg)?edg:[edg]).filter(g=>g&&g.slot==='weapon').map(g=>g.id)[0]||''),sp=e.fxv||weaponFx(gwid,e,e.att==='P',gw)||(gl?'gl'+gl[1]:(wid==='job_claw'||/하얀 발톱/.test(wn))?'tclaw':wid in LST?'lv'+LST[wid]:/미미크리/.test(wn)?'eye':/다 카포/.test(wn)?'tremor':(wid==='gungnir'||/절대음감/.test(wn))?'reson':'');
+    const gwid=e.att==='P'?wid:((Array.isArray(edg)?edg:[edg]).filter(g=>g&&g.slot==='weapon').map(g=>g.id)[0]||''),sp=e.fxv||lvaCardFx(e)||weaponFx(gwid,e,e.att==='P',gw)||(gl?'gl'+gl[1]:(wid==='job_claw'||/하얀 발톱/.test(wn))?'tclaw':wid in LST?'lv'+LST[wid]:/미미크리/.test(wn)?'eye':/다 카포/.test(wn)?'tremor':(wid==='gungnir'||/절대음감/.test(wn))?'reson':'');
     const NR=(a,b)=>a+Math.random()*(b-a),NSP=(c,d,a,r,cls='',ex='')=>`<b class="spk${cls}" style="--c:${c};--dx:${Math.round(Math.cos(a)*r)}px;--dy:${Math.round(Math.sin(a)*r)}px;--d:${d}ms;${ex}"></b>`;
     const PSX=pose==='|'?.42:1,PFY=pose==='\\'||(pose==='|'&&HFXFLIP)?-1:1;
     const RB=(P,W,c,o,N=22)=>{const B=(t,i)=>{const u=1-t;return u*u*u*P[0][i]+3*u*u*t*P[1][i]+3*u*t*t*P[2][i]+t*t*t*P[3][i]},Lf=[],Rt=[];for(let k=0;k<=N;k++){const t=k/N,x=B(t,0),y=B(t,1),dx=B(Math.min(1,t+.01),0)-B(Math.max(0,t-.01),0),dy=B(Math.min(1,t+.01),1)-B(Math.max(0,t-.01),1),m=Math.hypot(dx,dy)||1,w=W*Math.pow(Math.sin(Math.PI*t),.7)*(1+(Math.random()*2-1)*.16);Lf.push(`${(x-dy/m*w).toFixed(1)} ${(y+dx/m*w).toFixed(1)}`);Rt.push(`${(x+dy/m*w).toFixed(1)} ${(y-dx/m*w).toFixed(1)}`)}return `<path d="M${Lf.join('L')}L${Rt.reverse().join('L')}Z" style="fill:${c};stroke:none;opacity:${o}"/>`},
@@ -264,6 +270,105 @@ export function startUI(E,app){
       else if(sp==='n_gung'){col='#6ab8ff';h=`<i class="gbeam"></i>`;[26,38,50,62,74].forEach((x,i)=>{h+=`<i class="rz" style="--x:${x}%;--c:${i%2?'#fff':'#4aa8ff'};--d:${100+i*22}ms"></i>`});h+=`<i class="glint" style="--c:#cfe8ff;--x:50%;--y:50%;--d:.27s;width:60px;height:60px;margin:-30px"></i>`;n=0}
       else if(sp==='n_rune'){col='#e8d28a';h=`<i class="thrust beam" style="--c:#e8d28a;--org:${org};height:12px;margin-top:-6px"></i><u class="rune blk"><svg viewBox="0 0 44 56"><polygon points="22,3 40,28 22,53 4,28" style="fill:none;stroke:#0b0a12;stroke-width:3"/><path d="M22 3V53M12 20L32 36M32 20L12 36M13 28H31" style="fill:none;stroke:#0b0a12;stroke-width:2.4"/></svg></u><u class="rune"><svg viewBox="0 0 44 56"><polygon points="22,3 40,28 22,53 4,28" style="fill:none;stroke:#f4e6a8;stroke-width:3"/><path d="M22 3V53M12 20L32 36M32 20L12 36M13 28H31" style="fill:none;stroke:#f4e6a8;stroke-width:2.4"/></svg></u>`;h+=SHD(16,['#f4e6a8','#0b0a12','#e8d28a'],['#0b0a12','#f4e6a8','#0b0a12'],[10,28]).replace(/--d:\d+ms/g,()=>`--d:${Math.round(NR(232,268))}ms`)+`<i class="ringfx small" style="--c:#e8d28a;animation-delay:.1s;border-width:2px"></i>`;n=0}
       else if(/^n_lev[0-3]$/.test(sp)){const k=+sp.slice(5),amp=[0,.35,.68,1][k],m=[.24,.42,.66,1][k],burn=kt==='burn'||e.fxOr,C1=burn?'#ff6a1a':'#2f7bff',C2=burn?'#ffb25a':'#9fd0ff',C0=burn?'#5a1a05':'#0a2a7a',Pl=[[4,88],[14,88-108*amp],[86,88-108*amp],[96,88]],fl=fromRight?-1:1,Bz=(t,i)=>{const u=1-t;return u*u*u*Pl[0][i]+3*u*u*t*Pl[1][i]+3*u*t*t*Pl[2][i]+t*t*t*Pl[3][i]},mx=t=>(50+((fl<0?100-Bz(t,0):Bz(t,0))-50)*PSX).toFixed(1)+'%',my=t=>(PFY<0?100-Bz(t,1):Bz(t,1)).toFixed(1)+'%';col=C1;h=SV(RB(Pl,15*m,C0,.95,28)+RB(Pl,10.5*m,C1,.97,28)+RB(Pl,5*m,C2,.98,28)+RB(Pl,1.8*m,'#ffffff',.95,28),fl,'animation-delay:0s,.2s;animation-duration:.18s,.5s');const rn=[0,1,2,4][k];for(let i=0;i<rn;i++){const t=(i+1)/(rn+1);h+=`<i class="ringfx" style="--c:${C1};left:${mx(t)};top:${my(t)};animation-delay:${100+i*38}ms;border-width:${Math.round(3+3*m)}px;width:${Math.round(30+30*m)}px;height:${Math.round(30+30*m)}px;margin:${-Math.round(15+15*m)}px"></i>`}const pn=[6,12,22,40][k],dr=fromRight?Math.PI:0;for(let i=0;i<pn;i++){const a=dr+NR(-.9,.9),r=NR(30,110)*(.5+m*.5);h+=NSP(i%3?C2:'#fff',Math.round(NR(95,150)),a,r,'','animation-duration:.5s')}for(let i=0;i<pn;i++)h+=`<b class="spk ember" style="--c:${i%2?C1:C2};left:${Math.round(NR(15,85))}%;top:${Math.round(NR(40,70))}%;--w1:${Math.round(NR(-12,12))}px;--w2:${Math.round(NR(-18,18))}px;--d:${Math.round(NR(190,260))}ms"></b>`;n=0}
+      /* 레바테인 길 A 전용(봉인된 레바테인): 금색 사슬 · 보랏빛 · 붉은 화염. 단계 0~3 = 봉인 · 1단계 · 2단계 · 완전 해방 */
+      /* 레바테인 길 A 전용(봉인된 레바테인) v2: 단계마다 '얼마나 끝까지 휘두르는가'가 다르다.
+         봉인=칼길 절반에서 사슬에 걸려 덜컥 멈춤 · 1단계=¾에서 고리 하나가 끊어짐 · 2단계=X자로 끝까지, 가운데서 사슬이 터짐 · 해방=길고 굵은 한 획, 가장자리만 푸른빛
+         색은 줄무늬 대신 안쪽 흰빛 → 노랑 → 주황 → 붉음 → 어두운 가장자리로 번지고, 맞은 자리에 그을음과 위로 떠오르는 불씨가 남는다 */
+      else if(/^n_lvA[0-3]$/.test(sp)){const k=+sp.slice(5),fl=fromRight?-1:1,Pl=[[4,86],[34,74],[64,42],[96,14]],
+        Bz=(P,t,i)=>{const u=1-t;return u*u*u*P[0][i]+3*u*u*t*P[1][i]+3*u*t*t*P[2][i]+t*t*t*P[3][i]},
+        cut=(P,t)=>{const L=(p,q)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t],a=L(P[0],P[1]),b=L(P[1],P[2]),c=L(P[2],P[3]),d=L(a,b),e2=L(b,c),f=L(d,e2);return [P[0],a,d,f]},
+        mx=(P,t)=>(50+((fl<0?100-Bz(P,t,0):Bz(P,t,0))-50)*PSX).toFixed(1)+'%',my=(P,t)=>(PFY<0?100-Bz(P,t,1):Bz(P,t,1)).toFixed(1)+'%',
+        ang=(P,t)=>{const t2=Math.min(1,t+.03),dx=(Bz(P,t2,0)-Bz(P,t,0))*3.5*fl*PSX,dy=(Bz(P,t2,1)-Bz(P,t,1))*1.05*PFY;return Math.round(Math.atan2(dy,dx)*57.3)},
+        link=(P,t,d,ex='')=>`<i class="clink" style="left:${mx(P,t)};top:${my(P,t)};--a:${ang(P,t)}deg;animation-delay:${d}ms;${ex}"></i>`,
+        frag=(x,y,d,dx,dy)=>`<i class="clink frag" style="left:${x};top:${y};--a:${Math.round(NR(-80,80))}deg;--dx:${Math.round(dx)}px;--dy:${Math.round(dy)}px;--d:${d}ms"></i>`,
+        ember=(x,y,d,c,sp_=1)=>`<b class="spk ember" style="--c:${c};left:${x};top:${y};--dx:${Math.round(NR(-18,18)*sp_+fl*NR(4,16))}px;--dy:${-Math.round(NR(34,78)*sp_)}px;--d:${d}ms;--t:${NR(.75,1.05).toFixed(2)}s"></b>`,
+        snap=(x,y,w,c,d)=>`<i class="lvsnap" style="left:${x};top:${y};--w:${w}px;--c:${c};--d:${d}ms"></i>`,
+        scorch=(x,y,w,d)=>`<i class="scorch" style="left:${x};top:${y};--w:${w}px;--d:${d}ms"></i>`,
+        /* 불꽃 리본: 어두운 가장자리 → 붉음 → 주황 → 노랑 → 흰 심. w는 굵기 배율, rim이면 바깥에 옅은 푸른 테 */
+        fire=(P,w,rim)=>(rim?RB(P,11.5*w,'#5fb0ff',.42,30):'')+RB(P,9*w,'#2a0707',.92,30)+RB(P,7*w,'#9c1c16',.95,30)+RB(P,5.2*w,'#e2481c',.96,30)+RB(P,3.4*w,'#ffa448',.97,30)+RB(P,1.9*w,'#ffe2a0',.98,30)+RB(P,.8*w,'#ffffff',.95,30),
+        /* 봉인 리본: 보랏빛 껍질 안에 불씨가 갇혀 있다 */
+        sealed=(P,w,hot)=>RB(P,8*w,'#120a22',.92,30)+RB(P,5.6*w,'#4a3474',.95,30)+RB(P,3.2*w,'#9a86d6',.9,30)+RB(P,1.7*w,hot?'#ff7a3c':'#d9cbff',.95,30)+RB(P,.7*w,'#fff1d6',.95,30),
+        back=(fromRight?0:Math.PI);
+        col='#c9a35a';h='';
+        if(k===0){const S=cut(Pl,.5),ex=mx(S,1),ey=my(S,1);
+          h=SV(sealed(S,1.55,false),fl,'animation-delay:0s,.16s;animation-duration:.09s,.5s');
+          for(let i=0;i<3;i++)h+=link(S,.9+i*.04,55+i*12);
+          h+=snap(ex,ey,40,'#e6c477',75);
+          for(let i=0;i<5;i++)h+=NSP(i%2?'#e6c477':'#ffd08a',Math.round(NR(80,110)),back+NR(-.7,.7),NR(14,34),'','left:'+ex+';top:'+ey+';animation-duration:.35s')}
+        else if(k===1){const S=cut(Pl,.76),ex=mx(S,1),ey=my(S,1);
+          h=SV(sealed(S,1.6,true),fl,'animation-delay:0s,.18s;animation-duration:.12s,.52s');
+          const bx=mx(S,.5),by=my(S,.5);h+=snap(bx,by,34,'#ffb25a',70);
+          for(let i=0;i<3;i++)h+=frag(bx,by,80+i*25,fl*NR(18,46),NR(24,52));
+          for(let i=0;i<5;i++)h+=NSP(i%2?'#ff9a3c':'#e6c477',Math.round(NR(70,110)),(fromRight?Math.PI:0)+NR(-.8,.8),NR(20,56),'','left:'+bx+';top:'+by+';animation-duration:.45s');
+          h+=snap(ex,ey,22,'#e6c477',105);h+=scorch(ex,ey,34,120);
+          for(let i=0;i<4;i++)h+=ember(ex,ey,150+i*45,i%2?'#ff9a3c':'#ffd08a',.8)}
+        else if(k===2){const A=[[4,86],[34,74],[64,42],[96,14]],B=[[4,12],[34,30],[66,62],[96,88]];
+          h=SV(fire(A,.82,false),fl,'animation-delay:0s,.2s;animation-duration:.13s,.55s')+SV(fire(B,.82,false),fl,'animation-delay:.14s,.34s;animation-duration:.13s,.55s');
+          h+=snap('50%','50%',54,'#ff9a3c',95)+`<i class="ringfx" style="--c:#ff9a3c;left:50%;top:50%;animation-delay:110ms;border-width:3px;width:38px;height:38px;margin:-19px"></i>`;
+          for(let i=0;i<4;i++)h+=frag('50%','50%',100+i*15,NR(-60,60)+fl*25,NR(10,58));
+          for(let i=0;i<6;i++)h+=NSP(i%3?'#ff9a3c':'#ffe2a0',Math.round(NR(95,140)),NR(0,6.283),NR(30,84),'','animation-duration:.45s');
+          h+=scorch('50%','50%',54,130);for(let i=0;i<8;i++)h+=ember(`${Math.round(NR(38,62))}%`,`${Math.round(NR(42,60))}%`,170+i*40,i%3?'#ff9a3c':'#ffd08a')}
+        else{const P3=[[0,84],[30,72],[64,40],[92,18]],
+            Q=[[78,28],[92,18],[106,9],[124,-2]],
+            G1=P3.map(([x,y])=>[x-5,y+6]),G2=P3.map(([x,y])=>[x-10,y+12]),
+            sx=x=>`${(50+((fl<0?100-x:x)-50)*PSX).toFixed(1)}%`,sy=y=>`${(PFY<0?100-y:y).toFixed(1)}%`;
+          /* 잔상: 본 획보다 늦게 사라지고, 공격이 지나온 쪽(뒤)으로 밀려 있다 */
+          h=SV(RB(G2,6,'#5fb0ff',.38,30),fl,'animation-delay:.03s,.32s;animation-duration:.14s,.7s')+SV(RB(G1,7,'#c81e32',.45,30),fl,'animation-delay:.02s,.3s;animation-duration:.14s,.68s');
+          h+=SV(fire(P3,1.2,true),fl,'animation-delay:0s,.24s;animation-duration:.14s,.6s');
+          /* 검끝에서 앞으로 방출: 가늘고 곧은 빛줄기가 획이 끝난 뒤 이어서 뻗는다 */
+          h+=SV(RB(Q,5.5,'#5fb0ff',.5,20)+RB(Q,3.6,'#ff7a3c',.95,20)+RB(Q,1.6,'#fff1d0',.98,20)+RB(Q,.6,'#ffffff',.95,20),fl,'animation-delay:.12s,.3s;animation-duration:.1s,.45s');
+          h+=snap(sx(90),sy(19),60,'#ffb25a',120)+`<i class="ringfx" style="--c:#7cc4ff;left:${sx(98)};top:${sy(14)};animation-delay:150ms;border-width:3px;width:36px;height:36px;margin:-18px"></i>`;
+          for(let i=0;i<9;i++)h+=NSP(i%3?'#ff9a3c':'#8fcaff',Math.round(NR(120,170)),(fromRight?Math.PI:0)+NR(-.75,-.15),NR(30,96),'','left:'+sx(90)+';top:'+sy(19)+';animation-duration:.45s');
+          h+=scorch(mx(P3,.6),my(P3,.6),60,150);for(let i=0;i<12;i++){const t=NR(.15,.85);h+=ember(mx(P3,t),my(P3,t),200+i*35,i%5?(i%2?'#ff9a3c':'#ffd08a'):'#8fcaff',1.05)}}
+        /* PNG 사슬 파츠는 가운데에 붙어 칼길과 따로 놀아서 기본 단계 연출에서는 뺀다(카드 연출은 그대로) */
+        n=0}
+      /* 레바테인 A 공용 조각: 충격(바닥 균열·고리·먼지)과 연속 찌르기. 모두 공격자 쪽에서 대상 방향으로 정렬한다 */
+      else if(/^n_lvA(U|T|I[1-4])$/.test(sp)){const fl=fromRight?-1:1,real=!e._g;h='';col='#ff4d5e';
+        /* 묵직한 타격: 상자가 아래로 덜컥 내려앉고(lvjolt) · 큰 섬광 · 납작하게 퍼지는 충격파 · 위로 튀었다 떨어지는 파편 */
+        const heavy=(x,y,p,c,dl,flat=true)=>{let q=`<i class="lvjolt p${p}${dl>150?' late':''}"></i>`+`<i class="lvsnap" style="left:${x};top:${y};--w:${70+p*26}px;--c:${c};--d:${dl}ms"></i>`
+            +`<i class="lvwave${flat?'':' round'}" style="left:${x};top:${y};--w:${90+p*44}px;--c:${c};--d:${dl+20}ms"></i>`+`<i class="lvwave thin${flat?'':' round'}" style="left:${x};top:${y};--w:${120+p*56}px;--c:#fff4e0;--d:${dl+70}ms"></i>`;
+          for(let i=0;i<7+p*3;i++){const dx=NR(-1,1)*(40+p*18),pk=NR(18,40+p*12),sz=Math.round(NR(4,7+p));q+=`<b class="lvchunk" style="left:${x};top:${y};--dx:${Math.round(dx)}px;--pk:${-Math.round(pk)}px;--fall:${Math.round(NR(6,20))}px;--s:${sz}px;--rz:${Math.round(NR(-260,260))}deg;--c:${i%3?'#2a1a14':'#6a3a22'};--d:${dl+Math.round(NR(10,40))}ms"></b>`}
+          return q};
+        /* 칼빵 단검: 붉은 칼날 · 어두운 홈 · 주황빛 테두리. 칼끝이 (x,y)에 오도록 그리고, 공격자 쪽에서 찔러 들어왔다 빠진다 */
+        const DAG='<svg viewBox="0 0 120 30"><g style="filter:drop-shadow(0 0 4px #ff7a1a) drop-shadow(0 0 2px #ffb04a)"><rect x="1" y="11.5" width="21" height="7" rx="3" style="fill:#7a4120;stroke:#ff9a2a;stroke-width:1.6"/><path d="M5 11.5v7M10 11.5v7M15 11.5v7" style="stroke:#3a1d0c;stroke-width:1.4"/><rect x="21" y="6" width="6" height="18" rx="1.5" style="fill:#3a2418;stroke:#ff9a2a;stroke-width:1.6"/><polygon points="27,8.5 98,11.5 118,15 98,18.5 27,21.5" style="fill:#d4201a;stroke:#ff9a2a;stroke-width:1.8;stroke-linejoin:round"/><polygon points="31,13 92,14.2 104,15 92,15.8 31,17" style="fill:#7a0e0c"/><path d="M29 10.2L100 13.2" style="stroke:#ffc08a;stroke-width:1.2;opacity:.85"/></g></svg>',
+          dag=(x,y,r,dl,big)=>`<i class="lvdag${big?' big':''}" style="left:${x};top:${y};--fl:${fl};--r:${r}deg;--d:${dl}ms"><span style="${fl>0?'right:0':'left:0;transform:scaleX(-1)'}">${DAG}</span></i>`;
+        const slashRb=(gi,dl)=>{const up=gi%2===0,Pq=up?[[4,12],[34,24],[64,60],[96,90]]:[[4,90],[34,76],[64,40],[96,10]],c1=gi%2?'#ff9a3c':'#ff4d5e',ds=(dl/1000).toFixed(2)+'s,'+(.2+dl/1000).toFixed(2)+'s';
+          let q=SV(RB(Pq,8.5,'#3a0a0a',.9,28)+RB(Pq,5.2,c1,.95,28)+RB(Pq,2,'#fff4e0',.97,28),fl,'animation-delay:'+ds+';animation-duration:.2s,.45s',0);
+          for(let i=0;i<4;i++)q+=NSP(i%2?'#ff9a3c':'#ffd08a',Math.round(NR(95,150)+dl),(fromRight?Math.PI:0)+NR(-.9,.9),NR(20,70),'','animation-duration:.45s');return q};
+        const impact=(lv,dl,noCol)=>{const cc=['#ffd08a','#ff9a3c','#ff4d5e','#fff4e0'][lv-1],dk=['#2a1a10','#3a1405','#4a0810','#3a0a0a'][lv-1],R=22+lv*6,ds=(dl/1000+.1).toFixed(2)+'s,'+(dl/1000+.3).toFixed(2)+'s';let q='';
+          if(lv>=3&&!noCol)q+=SV(RB([[50,-10],[50,22],[50,52],[50,84]],4+lv,dk,.95,24)+RB([[50,-10],[50,22],[50,52],[50,84]],2+lv*.8,cc,.97,24)+RB([[50,-10],[50,22],[50,52],[50,84]],1.2,'#fff4e0',.95,24),1,'clip-path:inset(0 0 100% 0);animation-name:hScvDn,hScvOut;animation-duration:.14s,.5s;animation-delay:'+(dl/1000).toFixed(2)+'s,'+(dl/1000+.3).toFixed(2)+'s',0);
+          let cr='';for(let i=0;i<3+lv;i++){const a=(-.2+i*(Math.PI+.4)/(2+lv))*1,dx=Math.cos(a)*R*(.8+Math.random()*.5),dy=Math.abs(Math.sin(a))*R*.45;cr+=RB([[50,80],[50+dx*.3,80+dy*.3+(i%2?2:-2)],[50+dx*.7,80+dy*.7+(i%2?-2:2)],[50+dx,80+dy]],1.6+lv*.5,dk,.95,12)+(lv>=3?RB([[50,80],[50+dx*.3,80+dy*.3],[50+dx*.7,80+dy*.7],[50+dx,80+dy]],.7+lv*.2,cc,.9,12):'')}
+          q+=SV(cr,1,'animation-delay:'+ds+';animation-duration:.2s,.5s',0);
+          if(SP)q+=spr('burst_ground',50,70,56+lv*30,{t:.55,d:dl+100,s:1})+(lv>=2?spr('ring_thin',50,80,70+lv*18,{t:.5,d:dl+160}):'');else q+=`<i class="ringfx" style="--c:${cc};left:50%;top:80%;animation-delay:${dl+100}ms;border-width:${2+lv}px;width:${30+lv*14}px;height:${30+lv*8}px;margin:${-(15+lv*7)}px ${-(15+lv*7)}px"></i>`;
+          if(lv>=2)q+=`<i class="ringfx small" style="--c:#fff4e0;left:50%;top:80%;animation-delay:${dl+160}ms;border-width:2px"></i>`;
+          if(lv>=3)q+=`<i class="lvsnap" style="left:50%;top:80%;--w:${56+lv*8}px;--c:${cc};--d:${dl+100}ms"></i>`;
+          for(let i=0;i<6+lv*3;i++)q+=`<b class="spk up" style="--c:${i%3?'#4a4a52':'#2b2b30'};left:${Math.round(NR(30,70))}%;top:${Math.round(NR(70,86))}%;--dx:${Math.round(NR(-22,22)*(1+lv*.2))}px;--dy:${-Math.round(NR(18,50+lv*10))}px;--d:${Math.round(NR(180,260)+dl)}ms"></b>`;
+          for(let i=0;i<2+lv*2;i++)q+=NSP(i%2?cc:'#ffd08a',Math.round(NR(110,170)+dl),NR(3.4,6.0),NR(20,50+lv*12),'','animation-duration:.45s');return q};
+        const kickRb=dl=>{const K=[[-6,66],[16,66],[36,66],[58,66]],ds=(dl/1000).toFixed(2)+'s,'+(.12+dl/1000).toFixed(2)+'s';return SV(RB(K,7,'#3a0a0a',.9,20)+RB(K,3.6,'#fff4e0',.95,20),fl,'animation-delay:'+ds+';animation-duration:.12s,.35s',0)};
+        const SP=SPR_ON();
+        if(sp==='n_lvAT'){/* 칼빵: 단검이 공격자 쪽에서 대상 쪽 한 점으로 다섯 번 찔러 들어온다. 마지막 타는 크게, 타격점에서 묵직하게 */
+          const ys=[42,58,46,54,50],rs=[-7,6,-3,4,0],px=x=>`${(50+((fl<0?100-x:x)-50)*PSX).toFixed(1)}%`;
+          for(let i=0;i<5;i++){const last=i===4,dl=i*85,hx=px(last?64:60);h+=dag(hx,ys[i]+'%',rs[i]*fl,dl,last)+`<i class="lvsnap" style="left:${hx};top:${ys[i]}%;--w:${last?46:22}px;--c:#ffb25a;--d:${dl+70}ms"></i>`;
+            for(let k=0;k<(last?6:3);k++)h+=NSP(k%2?'#ff9a3c':'#ffd08a',Math.round(dl+NR(75,105)),(fromRight?Math.PI:0)+NR(-.7,.7),NR(10,last?46:24),'','left:'+hx+';top:'+ys[i]+'%;animation-duration:.3s')}
+          h+=heavy(px(64),'50%',1,'#ff7a3c',4*85+70,false)}
+        else if(/^n_lvAI/.test(sp)){const v=+sp.slice(6),dn=(V,w,c,dl,dur='.12s')=>SV(RB(V,w*1.7,'#1a0606',.92,24)+RB(V,w,c,.96,24)+RB(V,w*.38,'#fff4e0',.96,24),1,'clip-path:inset(0 0 100% 0);animation-name:hScvDn,hScvOut;animation-duration:'+dur+',.42s;animation-delay:'+(dl/1000).toFixed(2)+'s,'+(dl/1000+.22).toFixed(2)+'s',0);
+          /* 짓밟기: 위에서 아래로 짧은 낙하선 → 발밑 수직 충격 → 지면 원형 파동 */
+          if(v===1){h=dn([[50,8],[50,30],[50,52],[50,76]],2.4,'#ffb25a',0,'.09s')+impact(1,40,true)+heavy('50%','80%',1,'#ffb25a',85)}
+          /* 규칙 위반: 공격자 쪽에서 대상 쪽으로 가로 베기가 먼저 지나가고, 그 끝(대상 쪽)에서 충격 원 */
+          else if(v===2){const Hz=[[0,56],[32,52],[64,49],[98,46]],ex=`${(50+((fl<0?100-74:74)-50)*PSX).toFixed(1)}%`;
+            h=SV(RB(Hz,7,'#2a0606',.92,28)+RB(Hz,4.4,'#e0301e',.96,28)+RB(Hz,1.6,'#ffd0b0',.96,28),fl,'animation-delay:0s,.22s;animation-duration:.12s,.45s',0)
+              +`<i class="ringfx" style="--c:#ff4d5e;left:${ex};top:49%;animation-delay:130ms;border-width:4px;width:46px;height:46px;margin:-23px"></i>`+heavy(ex,'49%',1,'#ff6a4a',115,false);
+            for(let i=0;i<6;i++)h+=NSP(i%2?'#ff9a3c':'#ff4d5e',Math.round(NR(120,170)),(fromRight?Math.PI:0)+NR(-.7,.7),NR(16,48),'','left:'+ex+';top:49%;animation-duration:.4s')}
+          /* 원한 스탬핑: 곧게 떨어지는 붉은 기둥 하나 → 발밑 충격 (가로선 없음) */
+          else if(v===3){h=dn([[50,-12],[50,22],[50,52],[50,80]],3.6,'#c81e32',0,'.08s')+impact(3,60,true)+heavy('50%','80%',2,'#ff3a4a',85)}
+          /* 즉결 처형 스탬핑: 공격자 쪽 위에서 대각선 참격 → 이어서 흰 수직 마무리 → 발밑 충격 */
+          else{const Dg=[[2,6],[30,26],[58,52],[86,78]];
+            h=SV(RB(Dg,7.5,'#2a0606',.92,28)+RB(Dg,4.6,'#ff4d5e',.96,28)+RB(Dg,1.6,'#fff4e0',.96,28),fl,'animation-delay:0s,.2s;animation-duration:.11s,.42s',0)
+              +dn([[50,-12],[50,22],[50,52],[50,80]],3.4,'#fff4e0',150,'.08s')+impact(4,200,true)+heavy('50%','80%',3,'#fff0d0',225)}}
+        else{if(real){for(let i=0;i<4;i++)h+=slashRb(i,i*90);h+=kickRb(4*90+20)+impact(4,4*90+60)}
+          else{const gi=e._g.i||0,gn=e._g.n||5;if(gi<gn-1)h=slashRb(gi,0);else h=kickRb(0)+impact(4,0)}}
+        /* 사슬은 봉인을 뜯는 단계 연출(기본 베기)에서만 쓴다. 타격·찌르기·필살기에는 붙이지 않는다 */
+        n=0}
       else if(sp==='n_gung2'){col='#ffe27a';const RN=[['<svg viewBox="0 0 44 56"><polygon points="22,3 40,28 22,53 4,28" style="fill:none;stroke:#0b0a12;stroke-width:3"/><path d="M22 3V53M12 20L32 36M32 20L12 36M13 28H31" style="fill:none;stroke:#0b0a12;stroke-width:2.4"/></svg>','<svg viewBox="0 0 44 56"><polygon points="22,3 40,28 22,53 4,28" style="fill:none;stroke:#ffe27a;stroke-width:3"/><path d="M22 3V53M12 20L32 36M32 20L12 36M13 28H31" style="fill:none;stroke:#ffe27a;stroke-width:2.4"/></svg>'],['<svg viewBox="0 0 44 56"><path d="M22 4V52M22 14L36 6M22 14L8 6M22 30L38 20M22 30L6 20" style="fill:none;stroke:#0b0a12;stroke-width:3;stroke-linecap:round"/><circle cx="22" cy="46" r="3" style="fill:#0b0a12"/></svg>','<svg viewBox="0 0 44 56"><path d="M22 4V52M22 14L36 6M22 14L8 6M22 30L38 20M22 30L6 20" style="fill:none;stroke:#ffe27a;stroke-width:3;stroke-linecap:round"/><circle cx="22" cy="46" r="3" style="fill:#ffe27a"/></svg>'],['<svg viewBox="0 0 44 56"><polygon points="22,4 40,46 4,46" style="fill:none;stroke:#0b0a12;stroke-width:3"/><path d="M22 4V46M12 30H32M16 38L28 22" style="fill:none;stroke:#0b0a12;stroke-width:2.4"/></svg>','<svg viewBox="0 0 44 56"><polygon points="22,4 40,46 4,46" style="fill:none;stroke:#ffe27a;stroke-width:3"/><path d="M22 4V46M12 30H32M16 38L28 22" style="fill:none;stroke:#ffe27a;stroke-width:2.4"/></svg>']],pos=[[36,44],[52,58],[66,42],[46,30],[58,36]];h='';[-9,-4,0,4,9].forEach((dg,i)=>{h+=`<i class="thrust beam" style="--c:#ffd84a;--org:${org};top:${50+dg*1.1}%;rotate:${fromRight?-dg*.6:dg*.6}deg;height:7px;margin-top:-3px;animation-delay:${i*30}ms;animation-duration:.2s"></i>`});pos.forEach(([x,y],i)=>{const r=RN[i%3];h+=`<u class="rune blk" style="left:${x}%;top:${y}%;animation-delay:${.12+i*.03}s;animation-duration:.2s">${r[0]}</u><u class="rune" style="left:${x}%;top:${y}%;animation-delay:${.12+i*.03}s;animation-duration:.2s;filter:drop-shadow(0 0 4px #ffd84a)">${r[1]}</u>`});h+=SPKS(16,6,70,'#ffd84a','#3a2a00','.12s')+`<i class="glint" style="--c:#fff2a8;--x:50%;--y:50%;--d:.1s;width:84px;height:84px;margin:-42px"></i><i class="ringfx" style="--c:#ffd84a;animation-delay:.14s;border-width:4px"></i>`+SHD(18,['#ffe27a','#fff','#c9a227'],['#3a2a00','#3a2a00','#3a2a00'],[10,30]).replace(/--d:\d+ms/g,()=>`--d:${Math.round(NR(250,300))}ms`);n=0}
       else if(sp==='n_grudge'){const V=[[50,-8],[50,28],[50,62],[50,100]];col='#c81e32';h=SV(RB(V,13,'#4a0810',.95,26)+RB(V,9,'#c81e32',.97,26)+RB(V,4,'#ff4a5e',.97,26)+RB(V,1.4,'#ffd0d6',.9,26),1,'clip-path:inset(0 0 100% 0);animation-name:hScvDn,hScvOut;animation-duration:.14s,.5s',0)+`<i class="ringfx" style="--c:#8e1224;animation-delay:.1s;border-width:9px;width:62px;height:62px;margin:-31px"></i><i class="ringfx small" style="--c:#ff4a5e;animation-delay:.15s;border-width:3px"></i><i class="hflash" style="--c:#c81e32;animation-delay:.1s"></i>`;for(let i=0;i<10;i++){const a=NR(0,6.28),r=NR(24,66);h+=NSP(i%2?'#e02a40':'#a3162a',Math.round(NR(100,150)),a,r,' drop','animation-duration:.45s')}for(let i=0;i<12;i++)h+=`<b class="spk drip" style="--c:${i%2?'#c81e32':'#8e1224'};left:${Math.round(NR(30,70))}%;top:${Math.round(NR(36,62))}%;--fall:${Math.round(NR(40,78))}px;--d:${Math.round(NR(200,270))}ms"></b>`;n=0}
       else if(sp==='n_baton'){const fl=fromRight?-1:1;let zz=`M2 84`;for(let i=1;i<=12;i++){const t=i/12;zz+=` L${(2+96*t).toFixed(1)} ${(84-72*t+(i%2?-15:15)).toFixed(1)}`}col='#7ba6dc';h=`<svg class="scv" viewBox="0 0 100 100" preserveAspectRatio="none" style="transform:scaleX(${fl*PSX}) scaleY(${PFY})"><path d="${zz}" style="fill:none;stroke:#2a2d36;stroke-width:9px;stroke-linejoin:miter"/><path d="${zz}" style="fill:none;stroke:#c3c7d1;stroke-width:5px;stroke-linejoin:miter"/><path d="${zz}" style="fill:none;stroke:#fff;stroke-width:1.6px;stroke-linejoin:miter"/></svg><i class="ringfx" style="--c:#7ba6dc;animation-delay:.11s;border-width:5px"></i><i class="ringfx small" style="--c:#fff;animation-delay:.17s;border-width:2px"></i>`;for(let i=0;i<22;i++){const L=Math.round(NR(28,96)),a=Math.round(NR(0,360));h+=`<u class="sw thr" style="--a:${a}deg;--len:${L}px;--th:${(NR(1.2,2.6)).toFixed(1)}px;--r0:${Math.round(NR(2,10))}px;--r1:${Math.round(L*.25)}px;--r2:${Math.round(L*.75)}px;--c:${i%3?'#d7dae2':'#7ba6dc'};--k:#14171f;--d:${Math.round(NR(100,150))}ms"><i></i></u>`}n=0}
@@ -479,7 +584,10 @@ export function startUI(E,app){
     /* 같은 카드로 이어지는 타격 묶음: 타수가 3 이상이면 묶음 안에서 몇 번째 타격인지 표시해 둔다 (연출 '마지막만 크게'에서 쓴다) */
     for(let i=0;i<evs.length;i++){const a=evs[i];if(!a||a.k!=='atk'||a._g)continue;let j=i;while(j+1<evs.length&&evs[j+1]&&evs[j+1].k==='atk'&&evs[j+1].att===a.att&&evs[j+1].card===a.card)j++;
       const n=j-i+1;for(let k=i;k<=j;k++)evs[k]._g={n,i:k-i};}
-    for(const e of evs){if(SKIP)break;await playEvent(e)}
+    /* 연출 도중 전투 화면을 벗어나면(다른 화면으로 넘어가거나 전투가 바뀌면) 남은 연출을 멈추고 조용히 끝낸다. 사라진 칸에 글자를 쓰다 오류가 나지 않게 */
+    const myC=C,gone=()=>C!==myC||!$('dmgw');
+    for(const e of evs){if(SKIP||gone())break;try{await playEvent(e)}catch(x){if(gone())break;throw x}}
+    if(gone()){PLAYING=false;SKIP=false;return}
     markSides(null,null);
     await waitTap(C.over?'전투 결과 보기':'라운드 마치기');
     PLAYING=false;SKIP=false;
@@ -694,6 +802,13 @@ export function startUI(E,app){
     '특색 패시브':[['일격 → 특색 (가)',['office','윤 사무소',1,{colorPasv:'strike'}]],['낙인 → 특색 (나)',['office','윤 사무소',1,{colorPasv:'brand'}]],['재생 → 특색 (다)',['office','윤 사무소',1,{colorPasv:'regen'}]]]};
   const LABMOVE={t:'이직 제안',x:'쐐기 사무소에서 6년을 보냈다. 다른 사무소에서 사람을 보내 넌지시 의향을 물었다. 옮기면 지금 사무소에서의 평판이 깎인다.',c:[{l:'불주먹 사무소로 옮긴다',h:'공격 +2 · 최대 HP +8 · 카드 불씨 던지기 · 평판 −2',ok:{t:'쐐기 사무소에 사직서를 냈다. 이튿날부터 불주먹 사무소의 간판 아래로 출근한다.',fx:{atk:2,maxHp:8,join:{type:'office',name:'불주먹 사무소'},officeMove:true}}},{l:'지금 사무소에 남는다',h:'평판은 그대로 · 오래 머물수록 평판이 오른다',ok:{t:'지금 자리에서 조금 더 있어 보기로 한다.',fx:{}}}]};
   function symEndSim(type,name,promos,easy,extra){if(!G)return;const c=G.ch;c.aff=type?{type,name}:c.aff;c.promos=promos==null?1:promos;c.fi=promos==null?1:promos;c.easy=!!easy;if(extra){if(extra.origin)c.o=Object.assign({},c.o,{n:extra.origin});if(extra.title){c.title=extra.title}if(extra.race){c.race=extra.race}if(extra.colorPasv){c.colorDone=true;c.colorPasv=extra.colorPasv}if(extra.wtrain)c.wtrain=true;if(extra.pinkyFull){c.pinky=true;c.pinkyFull=true;c.aff=null}if(extra.hw)c.hw=Object.assign({},c.hw,extra.hw)}UI.endWin=true;UI.oldEnd=true;UI.death=null;UI.outEnd=null;recordEnd();UI.screen='end';render();return loadRec().symbols}
+  /* 레바테인 A 시험 전투(--laevtest 빌드 전용): 봉인된 레바테인과 전용 카드로 무한 체력 적과 싸우며 단계별 이펙트를 실제 전투 화면에서 본다 */
+  function vLaevLab(){
+    const S=CFG.laev.stages,st=['봉인 (0번)',`1단계 (${S[0].at}번)`,`2단계 (${S[1].at}번)`,`완전 해방 (${S[2].at}번 · 필살기 열림)`];
+    return `<div class="stack" style="gap:8px;padding-top:12px"><div class="eyebrow">시험판 · 길 A</div><h2>봉인된 레바테인 시험 전투</h2>
+      <p class="small dim">전용 카드 9장을 손에 쥐고, 체력이 거의 무한한 적과 싸우며 단계별 이펙트와 필살기(검격 4회 + 발차기)를 실제 전투 화면에서 확인합니다. 단계를 고르면 그 단계로 시작합니다. 붉은 화염을 거는 카드(두 번째 겹·즉결 처형 스탬핑·전부 뜯기)와 무기 적중으로 해방 횟수가 쌓여 전투 도중에도 단계가 오릅니다. 완전 해방이면 「즉결 처형 스탬핑」이 필살기 「즉결처형 [레바테인]」으로 바뀝니다.</p>
+      ${st.map((t,i)=>`<button class="btn${i===3?' primary':''}" data-a="laevfight" data-i="${i}"><b>${t}</b><span class="dim small">${['금색 사슬 · 보랏빛 베기','사슬이 끊김','X자 베기','초승달 + 푸른 불꽃 · 필살기'][i]}</span></button>`).join('')}
+      <button class="btn quiet" data-a="symback">돌아가기</button></div>`}
   function vSymLab(){
     const g=UI.symGain,cur=decoGet(),col=(G&&G.ch&&G.ch.color)||'#c9a35a';
     const gain=g?(()=>{const x=SYMS.find(q=>q.id===g);const eq=cur.mark==='sym_'+g;return `<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow">심볼 획득</span>
@@ -781,7 +896,7 @@ export function startUI(E,app){
   function vMind(ch){
     if(ch.distForm)return `<div class="row between small"><span class="mono" style="color:#c25050">정신력 ???</span><span class="mono dim">${ch.distStable?'뒤틀린 몸에는 정신력이 없다 · 안정화 뒤에도 돌아오지 않는다':'뒤틀린 몸에는 정신력이 없다 · 이점도 불이익도 없다'}</span></div>`;
     const m=ch.mind,mx=E.mindMax(ch),t=E.mindTier(ch),low=m<=CFG.mind.voiceAt;
-    return `<div class="row between small"><span class="mono" style="color:${low?'var(--bad,#c46a5a)':'var(--gold)'}">정신력 ${m}/${mx}</span><span class="mono dim">${ch.ego?`E.G.O ${esc(ch.ego.n)} · 하한 ${CFG.mind.ego[ch.ego.type].floor} · 빛 +${CFG.mind.light}(처음 ${CFG.mind.lightRounds}라운드)`:t?`호흡 +${t.breath}${t.eva?` · 회피 +${t.eva}`:''}${E.mindStat(ch)?` · 모든 능력치 +${E.mindStat(ch)}`:''}`:low?'목소리가 가깝다':'보정 없음'}${ch.egoGear?` · E.G.O 장비 ${ch.egoGear}`:''}${egoGrowTag(ch)}${ch.innate?` · <span style="color:var(--gold)">${esc(innateName(ch))}</span>`:''}${E.cardGrade(ch.year,ch).n?` · 카드 등급 <b style="color:var(--gold)">${E.cardGrade(ch.year,ch).n}</b>`:''}</span></div>
+    return `<div class="row between small"><span class="mono" style="color:${low?'var(--bad,#c46a5a)':'var(--gold)'}">정신력 ${m}/${mx}</span><span class="mono dim">${ch.ego?`E.G.O ${esc(ch.ego.n)} · 하한 ${CFG.mind.ego[ch.ego.type].floor} · 빛 +${CFG.mind.light}(처음 ${CFG.mind.lightRounds}라운드)`:t?`정신력 보정 · 호흡 +${t.breath}${t.eva?` · 회피 +${t.eva}`:''}${E.mindStat(ch)?` · 모든 능력치 +${E.mindStat(ch)}`:''}`:low?'목소리가 가깝다':'보정 없음'}${ch.egoGear?` · E.G.O 장비 ${ch.egoGear}`:''}${egoGrowTag(ch)}${ch.innate?` · <span style="color:var(--gold)">${esc(innateName(ch))}</span>`:''}${E.cardGrade(ch.year,ch).n?` · 카드 등급 <b style="color:var(--gold)">${E.cardGrade(ch.year,ch).n}</b>`:''}</span></div>
       <div class="bar" style="height:4px"><i style="width:${Math.round(m/mx*100)}%;background:${low?'#c46a5a':'#8a7fb8'}"></i></div>`;
   }
   /* 손가락별 지속 패시브 한 줄 (HUD와 가입 선택 화면이 같이 쓴다) */
@@ -806,6 +921,7 @@ export function startUI(E,app){
       P.push(`특이점 ${c.n} (${t.n}) · ${t.e.split(' (')[0]} · ${c.st==='dev'?`개발 ${c.stack}/${CFG.corp.devMax}`:`강화 ${c.up}/${CFG.corp.upMax} · 금기 실험 ${c.forb}/${CFG.corp.forbMax}`}`)}
     if(ch.colorPasv&&E.colorPasv[ch.colorPasv])P.push(`특색 패시브 · ${E.colorPasv[ch.colorPasv].n} · ${E.colorPasv[ch.colorPasv].e}`);
     if(ch.aff&&ch.aff.name==='W사 날개'){const WC=CFG.charge.orgs['W사 날개'];P.push(`W사 · 열차 충전 · 전투 시작 충전 ${WC.start} · 라운드마다 +${WC.round}(직급이 오르면 3~4) · 충전 ${WC.express.at} 이상일 때 쓰면 충전 소모 카드의 고정 피해 ×${WC.express.mul}(급행)`)}
+    if(ch.beta)P.push(`불순물 · 사람이었던 것이 떨어져 나갔다 · 주는 피해 ×${(CFG.beta&&CFG.beta.dmg)||1} · 정신력이 더는 흔들리지 않는다 · 가족란이 닫혔다`);
     if(ch.race==='hyeolgwi')P.push(`혈귀 · 혈찬 · 상대의 출혈이 5번 발동할 때마다 HP ${CFG.hyeolchan.heal} 회복`);
     if(ch.race==='hyeolgwi'&&(ch.beaten||[]).includes('dulcinea'))P.push(`피에 각인된 갈망 · 자식 ${ch.kids||0}/${CFG.kids.max} · 라운드마다 혈찬 +${CFG.kids.per}×자식 · 전투가 끝나면 자식마다 ${CFG.kids.lose}% 흩어짐`);
     {const n=Math.floor((ch.lv||1)/CFG.lvLight.at);if(n>0)P.push(`레벨 ${CFG.lvLight.at}마다 · 전투 중 빛과 빛 최대치 +${CFG.lvLight.up*n} (지금 레벨 ${ch.lv})`)}
@@ -852,10 +968,10 @@ export function startUI(E,app){
     const ch=G.ch,s=ch.stats,nx=E.xpNext(ch);
     return `${vSisBar()}<div class="panel stack">
       <div class="row between"><div class="row"><span class="swatch" style="background:${ch.color}"></span><b class="serif" style="color:${ch.color}">${titledName(ch)}</b><span class="small" style="color:${ch.color}">${E.rankLabel(ch)}</span>${affLabel(ch)}${ch.hard?'<span class="small bad">하드</span>':ch.easy?'<span class="small good">쉬움</span>':''}</div>
-      <span class="mono small dim">${E.age(G)}세 · ${G.year>CFG.years?`${G.year}년차 · ${G.infinite&&G.year>CFG.years+CFG.endless.span*CFG.endless.grades.length?'제 2막 무한 모드 · '+(E.gradeRaw(G.year)-CFG.endless.grades.length+1)+'단계':'제 2막 · '+CFG.endless.grades[E.gradeAt(G.year)]}`:`${G.year}/${CFG.years}년차`}</span></div>
+      <span class="mono small dim">${ch.beta?`무한 모드-베타 · 어긋난 자리 ${(ch.betaN||0)+1}번째 · `:''}${E.age(G)}세 · ${G.year>CFG.years?`${G.year}년차 · ${G.infinite&&G.year>CFG.years+CFG.endless.span*CFG.endless.grades.length?'제 2막 무한 모드 · '+(E.gradeRaw(G.year)-CFG.endless.grades.length+1)+'단계':'제 2막 · '+CFG.endless.grades[E.gradeAt(G.year)]}`:G.year<1?'출발 전':`${G.year}/${CFG.years}년차`}</span></div>
       ${bar(ch.hp,s.maxHp)}
       ${INFNOTE&&G.infinite&&ch.infinite&&D.infinite&&D.infinite.notes?`<div class="small dim" style="font-style:italic;line-height:1.55">${esc(infNote())}</div>`:''}
-      ${vMind(ch)}${vShip(ch)}${egoBar(ch)}${G.infinite&&UI.screen!=='end'?`<button class="btn quiet" data-a="outerend">외곽에서 이야기를 끝낸다</button>`:''}
+      ${vMind(ch)}${vShip(ch)}${egoBar(ch)}${G.infinite&&!ch.beta&&UI.screen!=='end'?`<button class="btn quiet" data-a="outerend">${UI.outArm?'한 번 더 누르면 끝낸다 · 이 판은 여기까지가 기록이 된다':'외곽에서 이야기를 끝낸다'}</button>`:''}
       ${vPassive(ch)}
       <div class="mono small dim hud-dup">HP ${ch.hp}/${s.maxHp} · 공격 ${sg(s.atk)} · 회피 ${evaNow(ch,s.eva)} · 속도 ${sg(s.spd)} · 판정 ${sg(s.check)} · 카드 ${ch.deck.length}장${shipTxt(ch)}</div>
       <div class="mono small dim hud-dup">Lv ${ch.lv} · 경험치 ${ch.xp}${nx!=null?'/'+nx:' (최고)'}${E.canPromote(ch)?` · ${E.ptsName(ch)} ${ch.pp||0}/${E.promoNeed(ch)}`:''} · ${Object.values(ch.gear).map(g=>esc(g.n)).join(' · ')}</div>
@@ -879,16 +995,18 @@ export function startUI(E,app){
   const eqTitle=ch=>ch.equipTitle&&titleList(ch).some(t=>t[0]===ch.equipTitle)?ch.equipTitle:'';
   const titledName=ch=>{const t=eqTitle(ch);return (t?`<span class="ctitle">[${esc(t)}]</span><br>`:'')+esc(ch.name||T.you)};
   const entName=X=>X.tt&&X.name.startsWith(`[${X.tt}] `)?`<span class="ctitle">[${esc(X.tt)}]</span><br>${ulName(X.name.slice(X.tt.length+3),X.ul)}`:ulName(X.name,X.ul);
-  function bagTabs(ch){return [['stat','정보',''],['pack','카드팩',(ch.packs||[]).length?'보관 '+ch.packs.length:''],['gear','장비',(ch.stash||[]).length?'보관 '+ch.stash.length:''],['card','카드',ch.deck.length+'/'+E.deckMax(ch)],['relic','전리품',(ch.relics||[]).length?String(ch.relics.length):''],['supply','소모품',E.supplyCount(ch)?String(E.supplyCount(ch)):'']].concat([['title','칭호',titleList(ch).length?String(titleList(ch).length):'']]).concat(ch.bond&&['met','married','lost'].includes(ch.bond.st)?[['family','가족',ch.bond.st==='married'?'♥':'']]:[]).concat(E.staffOwner(ch)?[['office','사무소',E.staffList(ch).length+'/'+CFG.office.staff.max]]:[])}
+  function bagTabs(ch){return [['stat','정보',''],['pack','카드팩',(ch.packs||[]).length?'보관 '+ch.packs.length:''],['gear','장비',(ch.stash||[]).length?'보관 '+ch.stash.length:''],['card','카드',ch.deck.length+'/'+E.deckMax(ch)],['relic','전리품',(ch.relics||[]).length?String(ch.relics.length):''],['supply','소모품',E.supplyCount(ch)?String(E.supplyCount(ch)):'']].concat([['title','칭호',titleList(ch).length?String(titleList(ch).length):'']]).concat(ch.beta?[['family','가족','닫힘']]:ch.bond&&['met','married','lost'].includes(ch.bond.st)?[['family','가족',ch.bond.st==='married'?'♥':'']]:[]).concat(E.staffOwner(ch)?[['office','사무소',E.staffList(ch).length+'/'+CFG.office.staff.max]]:[])}
   /* PC 넓은 화면(1360px 이상) 왼쪽 수치판: 기본 능력치를 숫자로 늘 보여 준다. 좁은 화면에서는 CSS로 숨긴다. 나중에 칸을 늘려 가기 쉽게 항목 목록으로 만든다 */
   /* 무한 모드의 연차 감소: 회피는 해마다 깎여 0에서 멈춘다. 표시도 깎인 뒤의 값으로 보이고, 깎인 양은 괄호로 알린다 */
   const shipTxt=ch=>ch.lake&&ch.lake.captain&&ch.flags&&ch.flags.lake?` · 배 ${E.hullOf(ch)}/${CFG.lake.hullMax}`:'';
   /* 수치 칸: 숫자가 길면(무한 모드 공격 등) 글자 크기를 줄이고 칸 안에서 줄을 바꿔 잘리지 않게 한다 */
   const fit=t=>{const n=String(t).length;return n<=5?'':` style="font-size:${n<=6?14:n<=7?12.5:n<=8?11:n<=9?10:9}px;overflow-wrap:anywhere"`};
+  /* 정보 화면의 받는 피해 감소: 영구 효과 + 중지 근성/초근성(줄어든 회피 전환 포함). 전투와 같은 식, 합계는 상한까지 */
+  const drInfo=(ch,s)=>{const M=CFG.middle,mid=ch.aff&&ch.aff.name==='중지';let m=0,parts=[];if(mid){const fi=ch.fi||0,b=M.dr[fi]||0,ev=Math.floor(Math.max(0,s.eva||0)*(1-(M.evaEff[fi]??1))*M.evaDr);m=Math.min(M.drCap,b+ev);if(b)parts.push(`${b>=M.dr[3]?'초근성':'근성'} ${b}%`);if(m-b>0)parts.push(`회피 전환 +${m-b}%`)}if(s.dr&&parts.length)parts.unshift(`기본 ${s.dr}%`);const t=Math.min(CFG.drCap,(s.dr||0)+m);return t?{t,v:t+'%'+(parts.length?` (${parts.join(' · ')})`:'')}:null};
   const evaNow=(ch,e)=>{const c=ch.infinite?E.infEvaCut(ch):0;return c>0?`${sg(e-c)} (무한 모드 −${c}${e-c<=0?' · 0에서 멈춤':''})`:sg(e)};
   function vSideL(P){
     const ch=G.ch,s=ch.stats,pad=(k,v)=>`<div class="srow"><span>${k}</span><b>${v}</b></div>`,up=n=>n?` <i class="bufup">${n>0?'+':'−'}${Math.abs(n)}</i>`:'';
-    const rows=[['HP',P?`${Math.max(0,P.hp)}/${P.maxHp}`:`${ch.hp}/${s.maxHp}`],['정신력',ch.distForm?'???':`${ch.mind}/${E.mindMax(ch)}`],['공격',sg(s.atk)+(P?up(P.atk-s.atk):'')+(CFG.atkRule.on?` (명중+${Math.trunc((P?P.atk:s.atk)*CFG.atkRule.hitPer)} · 피해+${Math.floor(Math.max(0,P?P.atk:s.atk)/CFG.atkRule.dmgPer)})`:'')],...(s.hit?[['명중',sg(s.hit)]]:[]),['회피',evaNow(ch,s.eva)+(P?up((P.evaB||0)):'')],['속도',sg(s.spd)+(P?up(P.spd-s.spd):'')],['판정',sg(s.check)],['최소 피해',s.dmin],...(ch.lake&&ch.lake.captain&&ch.flags&&ch.flags.lake?[['배 내구도',E.hullOf(ch)+'/'+CFG.lake.hullMax]]:[]),...(s.dr?[['피해 감소',s.dr+'%']]:[]),...(E.regenTotal(ch)?[['HP 회복/라운드',E.regenTotal(ch)]]:[]),...(s.startBleed?[['시작 출혈',s.startBleed]]:[]),...(s.startBreath?[['시작 호흡',s.startBreath]]:[]),['카드',`${ch.deck.length}/${E.deckMax(ch)}`],['레벨',`Lv ${ch.lv}`],['경험치',E.xpNext(ch)!=null?`${ch.xp}/${E.xpNext(ch)}`:`${ch.xp} (최고)`],...(E.canPromote(ch)?[[E.ptsName(ch),`${ch.pp||0}/${E.promoNeed(ch)}`]]:[]),['자산',E.money(ch.money)]];
+    const rows=[['HP',P?`${Math.max(0,P.hp)}/${P.maxHp}`:`${ch.hp}/${s.maxHp}`],['정신력',ch.distForm?'???':`${ch.mind}/${E.mindMax(ch)}`],['공격',sg(s.atk)+(P?up(P.atk-s.atk):'')+(CFG.atkRule.on?` (명중+${Math.trunc((P?P.atk:s.atk)*CFG.atkRule.hitPer)} · 피해+${Math.floor(Math.max(0,P?P.atk:s.atk)/CFG.atkRule.dmgPer)})`:'')],...(s.hit?[['명중',sg(s.hit)]]:[]),['회피',evaNow(ch,s.eva)+(P?up((P.evaB||0)):'')],['속도',sg(s.spd)+(P?up(P.spd-s.spd):'')],['판정',sg(s.check)],['최소 피해',s.dmin],...(ch.lake&&ch.lake.captain&&ch.flags&&ch.flags.lake?[['배 내구도',E.hullOf(ch)+'/'+CFG.lake.hullMax]]:[]),...(drInfo(ch,s)?[['피해 감소',drInfo(ch,s).v]]:[]),...(E.regenTotal(ch)?[['HP 회복/라운드',E.regenTotal(ch)]]:[]),...(s.startBleed?[['시작 출혈',s.startBleed]]:[]),...(s.startBreath?[['시작 호흡',s.startBreath]]:[]),['카드',`${ch.deck.length}/${E.deckMax(ch)}`],['레벨',`Lv ${ch.lv}`],['경험치',E.xpNext(ch)!=null?`${ch.xp}/${E.xpNext(ch)}`:`${ch.xp} (최고)`],...(E.canPromote(ch)?[[E.ptsName(ch),`${ch.pp||0}/${E.promoNeed(ch)}`]]:[]),['자산',E.money(ch.money)]];
     const gear=Object.entries(D.slots).map(([k,n])=>`<div class="srow"><span>${n}</span><b class="gname">${ch.gear[k]?esc(ch.gear[k].n):'없음'}</b></div>`).join('');
     return `<aside class="side-l" aria-label="수치판"><div class="stitle">${titledName(ch)}</div>${rows.map(([k,v])=>pad(k,v)).join('')}<div class="ssep"></div>${gear}${E.staffOwner(ch)?`<div class="ssep"></div><button class="srow officebtn" data-a="bag" data-i="office" style="width:100%;background:none;border:0;padding:4px 0;color:inherit;cursor:pointer;text-align:left"><span>사무소</span><b class="gname">${esc(ch.office.name)} · ${esc(CFG.office.grade.names[E.officeGrade(ch)-1])} · 직원 ${E.staffList(ch).length}/${CFG.office.staff.max}</b></button>`:''}</aside>`;
   }
@@ -931,7 +1049,7 @@ export function startUI(E,app){
     const kinds=[['all','전체'],['atk','공격'],['debuff','디버프'],['buff','버프'],['eva','회피'],['def','방어']];
     return `<p class="small dim">덱에는 최대 ${E.deckMax(G.ch)}장을 넣는다. 전투 밖이면 언제든 덱과 카드함 사이에서 카드를 옮길 수 있고, 덱은 ${CFG.shop.minDeck}장보다 줄일 수 없다.</p>
       <div class="seg kinds">${kinds.map(([k,n])=>`<button class="${(f.k||'all')===k?'on':''}" data-a="cfk" data-i="${k}"${KIND[k]?` style="--kc:${KIND[k][1]}"`:''}>${n}</button>`).join('')}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${Object.keys(D.keywords).map(k=>`<button class="chip${f.kw===k?' on':''}" data-a="cfw" data-i="${k}" aria-pressed="${f.kw===k}" style="${f.kw===k?`background:${kwc(k)};color:var(--bg);font-weight:700;`:`color:${kwc(k)};`}border-color:${kwc(k)}">${f.kw===k?'✓ ':''}${D.keywords[k].n}</button>`).join('')}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${(()=>{const own=new Set([...(G.ch.deck||[]),...(G.ch.side||[])].flatMap(id=>((D.cards[id]&&D.cards[id].kw)||[]).map(k=>k[0])));return Object.keys(D.keywords).filter(k=>own.has(k)||f.kw===k)})().map(k=>`<button class="chip${f.kw===k?' on':''}" data-a="cfw" data-i="${k}" aria-pressed="${f.kw===k}" style="${f.kw===k?`background:${kwc(k)};color:var(--bg);font-weight:700;`:`color:${kwc(k)};`}border-color:${kwc(k)}">${f.kw===k?'✓ ':''}${D.keywords[k].n}</button>`).join('')}
         <input id="cardq" value="${esc(f.q||'')}" placeholder="카드 이름 찾기" autocomplete="off" style="flex:1;min-width:8em"></div>
       <div class="row" style="gap:6px;align-items:center"><span class="small dim">정렬</span><div class="seg" style="flex:1">${[['got','획득순'],['cost','코스트'],['name','이름']].map(([k,n])=>`<button class="${(f.s||'got')===k?'on':''}" data-a="cfs" data-i="${k}">${n}</button>`).join('')}</div></div>
       <div class="stack" style="gap:8px" id="cardlist">${cardListHtml()}</div>`;
@@ -995,7 +1113,7 @@ export function startUI(E,app){
   /* 같은 결과가 여러 번 나오면 줄마다 '이번에도 · 또다시 · 끝내'로 이어 쓰고, 끝에 요약 한 줄을 붙인다 */
   const kidRep=(kid,i)=>{const n=kid[i].x.n;let c=0;for(let j=0;j<=i;j++)if(kid[j].x.n===n)c++;return {c,tot:kid.filter(k=>k.x.n===n).length}};
   const kidLabel=(kid,i)=>{const r=kidRep(kid,i),n=kid[i].x.n;let st=1;while(i-st>=0&&kid[i-st].x.n===n)st++;const w=r.tot>1&&r.c>1?(st>1?['','이번에도 ','또다시 ','끝내 '][Math.min(st-1,3)]:'다시 '):'';return `${w}${n}${r.tot>1?` ×${r.c}`:''}`};
-  const kidSum=kid=>{const seen=new Set(),out=[];kid.forEach((k,i)=>{const r=kidRep(kid,i);if(r.tot>=2&&!seen.has(k.x.n)){seen.add(k.x.n);out.push(r.tot>=kid.length?`네 번을 모두 「${k.x.n}」으로 채웠다. 몸이 그 하나만 기억한다. (효과가 ${r.tot}번 그대로 쌓인다)`:`「${k.x.n}」을(를) ${r.tot}번 되풀이했다. (효과가 ${r.tot}번 쌓인다)`)}});return out.length?`<p class="small" style="margin:6px 0 0;border-left:2px solid var(--gold);padding-left:10px;line-height:1.6">${esc(out.join(' '))}</p>`:''};
+  const kidSum=kid=>{const seen=new Set(),out=[];kid.forEach((k,i)=>{const r=kidRep(kid,i);if(r.tot>=2&&!seen.has(k.x.n)){seen.add(k.x.n);out.push(r.tot>=kid.length?`네 번을 모두 「${k.x.n}」으로 채웠다. 몸이 그 하나만 기억한다. (효과가 ${r.tot}번 그대로 쌓인다)`:`「${k.x.n}」을(를) ${r.tot}번 되풀이했다. (효과가 ${r.tot}번 쌓인다)`)}});return out.length?`<p class="small" style="margin:6px 0 0;border-left:2px solid var(--gold);padding-left:10px;line-height:1.6">${out.map(x=>`<span>${esc(x)}</span>`).join(' ')}</p>`:''};
   /* 성장기 문장: 결과(태그)마다 시기별 문장(5세 놀이 · 9세 동네 · 13·16세 일)이 있고, 출신의 장소(place)로 바뀐다. 전용표 출신의 고유 결과는 원래 설명을 쓴다 */
   const kidStory=(o,i,x)=>{const P=o&&D.prologue&&D.prologue[o.n],T=x&&D.childhoodTale&&D.childhoodTale[x.n];if(P&&P.place&&T&&T[i])return T[i].replace(/\{a\}/g,P.place.a).replace(/\{b\}/g,P.place.b).replace(/\{w\}/g,P.place.w);return x&&x.t||''};
   function vStat(){
@@ -1023,7 +1141,7 @@ export function startUI(E,app){
     const gsum=k=>gear.reduce((a,g)=>a+((g.fx||{})[k]||0),0);
     const row=(l,v,k)=>{const g=k?gsum(k):0;return `<div class="invr"><span>${l}</span><b class="mono">${v}</b><span class="mono small dim">${g?'장비 '+sg(g):''}</span></div>`};
     return `<div>${[row('최대 HP',s.maxHp,'maxHp'),row('공격 (명중 +½ · 피해 6마다 +1, 소수점 버림)',sg(s.atk),'atk'),row('명중',sg(s.hit||0),'hit'),row('회피',evaNow(ch,s.eva),'eva'),row('속도 (순서 보정)',sg(s.spd),'spd'),
-      row('사건 판정',sg(s.check),'check'),row('1d6 최소치',s.dmin+(s.dmin>=CFG.dminCap?' (최대)':''),null),...(s.dr?[row('피해 감소',s.dr+'%',null)]:[]),...(E.regenTotal(ch)?[row('라운드마다 HP 회복',E.regenTotal(ch)+(()=>{const r=E.regenParts(ch),t=[r.absorb&&`흡수 코어 ${r.absorb}`,r.dan&&`단약 ${r.dan}`,r.serum&&`혈청 ${r.serum}`].filter(Boolean);return t.length?` (${t.join(' · ')} 포함)`:''})(),null)]:[]),row('전투 시작 출혈',s.startBleed,null),row('전투 시작 호흡',s.startBreath,null),
+      row('사건 판정',sg(s.check),'check'),row('1d6 최소치',s.dmin+(s.dmin>=CFG.dminCap?' (최대)':''),null),...(drInfo(ch,s)?[row('피해 감소',drInfo(ch,s).v,null)]:[]),...(E.regenTotal(ch)?[row('라운드마다 HP 회복',E.regenTotal(ch)+(()=>{const r=E.regenParts(ch),t=[r.absorb&&`흡수 코어 ${r.absorb}`,r.dan&&`단약 ${r.dan}`,r.serum&&`혈청 ${r.serum}`].filter(Boolean);return t.length?` (${t.join(' · ')} 포함)`:''})(),null)]:[]),row('전투 시작 출혈',s.startBleed,null),row('전투 시작 호흡',s.startBreath,null),
       ...(s.defUp?[row('방어 카드 회피 추가',sg(s.defUp),null)]:[]),...(s.adv?[row('첫 공격 명중 두 번 굴림',s.adv>=1?'있음':Math.round(s.adv*100)+'% 확률',null)]:[]),
       row('카드 등급',E.cardGrade(ch.year,ch).n||'기본',null),...(ch.corp&&ch.corp.type&&['dev','wing'].includes(ch.corp.st)?[row('특이점 · '+esc(ch.corp.n),`${CFG.corp.types[ch.corp.type].e}${ch.corp.wing?' · '+esc(ch.corp.wing):''}`,null)]:[]),...(E.isN(ch)?[row('N사 · 의체 심판',`의수를 쓰지 않는다 · 신체 강화 공격 +${CFG.nWing.atk} · 회피 +${CFG.nWing.eva} · 속도 +${CFG.nWing.spd} · 의체 상대 적중마다 피해 +${CFG.nWing.augDmg}`,null)]:[]),...(ch.aff&&ch.aff.name==='중지'?[row('중지 · 되갚음','맞을 때마다 1 (최대 5) · 다음 적중 +2×스택',null)]:[]),...(ch.aff&&ch.aff.name==='검지'?[row('검지 · 지령 수행',`☆ 칸 카드를 내면 1 (최대 5) · 호흡 +4 · 받는 피해 −5%×스택 · 가득 찬 뒤 ${CFG.prescPlus.every}번 더 수행할 때마다 카드 수치(피해 · 회피 · 보호막) +1 (최대 +${CFG.prescPlus.max})`,null)]:[]),...(ch.office?[row('내 사무소',esc(ch.office.name)+' · '+E.OKW[ch.office.kw],null)]:[]),...((ch.auth||[]).length?[row('조율자 권한',ch.auth.length+'단계 ('+ch.auth.map(a=>a==='seal'?'봉인':'집행').join('·')+')',null)]:[])].join('')}</div>`;
   }
@@ -1380,7 +1498,7 @@ export function startUI(E,app){
     if(!EXP)return '';
     if(expired())return `<div class="panel stack" style="gap:6px;border-color:var(--bleed)"><b>플레이테스트가 끝났습니다</b><span class="small dim">참여해 주셔서 고맙습니다.</span></div>`;
     const left=Math.max(0,Math.ceil((EXP-Date.now())/60000)),t=left>=120?`약 ${Math.floor(left/60)}시간`:`약 ${left}분`;
-    return `<div class="check" style="border-color:var(--bleed)"><b>테스트 서버</b> · ${new Date(EXP).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}까지 (${t} 남음)<br><span class="small">실시간으로 고치고 있어 중간에 화면이 바뀌거나 이어서 하기가 깨질 수 있다. 정식 기록은 본 서버에서.</span></div>`;
+    return `<div class="check" style="border-color:var(--bleed)"><b>테스트 서버</b> · ${new Date(EXP).toLocaleString({ja:'ja-JP',en:'en-US'}[getLang()]||'ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}까지 (${t} 남음)<br><span class="small">실시간으로 고치고 있어 중간에 화면이 바뀌거나 이어서 하기가 깨질 수 있다. 정식 기록은 본 서버에서.</span></div>`;
   }
   const UNLOCKTEST=false; /* build --unlocktest: 해금 출생·히든 직업을 전부 열고, 출생 화면에서 중간 연차로 바로 시작할 수 있는 시험판 */
   const SISSHARE=false; /* build --sisshare: 시지프 공유 시험판. 시작부터 N사의 금기를 어기고 백화점에 들어가는 길 하나뿐이고, 붕괴로 백화점에서 나오면 끝난다 */
@@ -1411,22 +1529,24 @@ export function startUI(E,app){
   const langSeg=()=>`<div class="seg langseg" aria-label="Language">${LANGS.map(l=>`<button class="${getLang()===l.k?'on':''}" data-a="lang" data-i="${l.k}">${l.n}</button>`).join('')}</div>${langNote()}`;
   function vTitleSide(){const col=(G&&G.ch&&G.ch.color)||'#c9a35a';return `<aside class="title-side" aria-label="설정과 꾸미기">${langSeg()}<button class="btn quiet" data-a="cfg"><b>설정</b><span class="dim small">화면 · 소리 · 전투 연출</span></button>${stSec('pc_deco',`꾸미기 ${markHtml(col)}`,vDeco('pc'),false)}${fbLink()}</aside>`}
   function vTitle(){
-    return `${chronBtn('chron-in')}${vTitleSide()}<div class="tmob">${langSeg()}</div><div class="stack" style="gap:6px;padding-top:6px"><div class="eyebrow">Project Moon 팬메이드 · 비공식 · 비영리 · ${VERSION}</div>
+    return `${vTitleSide()}<div class="tmob">${langSeg()}</div><div class="stack" style="gap:6px;padding-top:6px"><div class="eyebrow">Project Moon 팬메이드 · 비공식 · 비영리 · ${VERSION}</div>
       <h1>도시의 한 해</h1></div>
-      <p class="lead">주사위로 태어나 열여섯 해를 자라고, 그 뒤 최대 ${CFG.years}년을 직접 살아낸다. 한 해에 사건이 하나씩 찾아오고, 가끔은 칼을 뽑아야 한다.</p>
+      <p class="lead">주사위로 태어나 열여섯 해를 자라고, 그 뒤 ${CFG.years}년을 직접 살아낸다(살아남으면 제 2막이 이어진다). 한 해에 사건이 하나씩 찾아오고, 가끔은 칼을 뽑아야 한다.</p>
       <button class="tutchip${store.get(TUTKEY)?'':' new'}" data-a="tutopen" aria-label="처음 안내 열기"><b>처음이신가요?</b><span>1분 안내 · 주사위 · 카드 · 빛</span><i aria-hidden="true">›</i></button>
-      ${vMindTest()}
+      ${chronBtn('chron-in')}${vMindTest()}
       ${vUpdates()}
       ${vPlaytest()}
       <div class="stack">${vContinue()}${vHardToggle()}<button class="btn ${loadSave()?'':'primary'}" data-a="start" ${expired()?'disabled':''}>${loadSave()?'<b>새로 시작하기</b><span class="dim small">저장된 판은 지워진다</span>':'태어난다'}</button>
-      ${UI.confirmNew?`<p class="small bad">저장된 판이 지워진다. 정말 새로 시작하려면 ${UI.confirmNew==='daily'?'오늘의 시드':'새로 시작하기'}를 한 번 더 누른다.</p>`:''}
-      <button class="btn" data-a="daily" ${expired()?'disabled':''}><b>오늘의 시드</b><span class="dim small">${todayKey()} · 오늘은 모두가 같은 출생으로 시작한다${(()=>{const d=loadDaily()[todayKey()];return d&&d.best?` · 오늘 ${d.n}회 도전 · 최고 ${d.best.w?'완주':d.best.y+'년'}`:''})()}</span></button>
+      ${UI.confirmNew?`<p class="small bad">저장된 판이 지워진다. 정말 새로 시작하려면 ${UI.confirmNew==='daily'?'오늘의 시드':UI.confirmNew==='hiddentry'?'히든 태생 해보기':'새로 시작하기'}를 한 번 더 누른다.</p>`:''}
+      ${typeof window!=='undefined'&&window.CITY_HIDDENTRY?`<button class="btn" data-a="hiddentry" ${expired()?'disabled':''} style="border-color:var(--gold)"><b>히든 태생 해보기</b><span class="dim small">테섭 전용 · 「어느 유적의 작은 아우」로 시작한다 (레바테인 출생 시험)</span></button>`:''}
+      ${typeof window!=='undefined'&&window.CITY_HIDDENTRY?`<details class="panel small" style="text-align:left"><summary><b>테섭에서 볼 것</b> <span class="dim">· 본섭과 달라진 점</span></summary><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px"><li><b>히든 태생 해보기</b> · 이 테섭 전용 출생으로 바로 시작한다. 유적 인트로에서 고른 길에 따라 시작이 크게 달라진다. 두 길을 모두 해 보고, 장면 문장·전투 손맛·난이도를 알려 주세요.</li><li><b>가족 이야기</b> · 결혼·아이·사별 뒤의 가족 사건이 새로 33편. 본섭보다 가족 사건을 훨씬 자주 본다. 너무 잦거나 드문지, 이름이 제대로 들어가는지 봐 주세요. (아직 한국어만)</li><li><b>시지프 인연</b> · 2막 끝에서 시지프의 인물과 인연을 맺는다(4줄기). 줄기가 끝까지 이어지는지, 말투가 어색한 곳.</li><li><b>무한 모드-베타</b> · 1000살 엔딩 뒤 「베타」: 해가 흐르지 않고 죽을 때까지 전투만. 몇 판 버티는지, 끝낼 때 화면이 자연스러운지.</li><li><b>조정·수정</b> · 르누아르 보존·바랄 체력, 원레그 문장, 이어 가는 선택이 엔딩 문구 바로 아래로, 연출 중 화면 이동 오류 수정, 기록실 탭 배치.</li></ul><p class="dim" style="margin:6px 0 0">테섭 기록은 본섭으로 넘어가지 않는다 · 해금 출생·직업은 모두 열려 있다</p></details>`:''}
+      <button class="btn" data-a="daily" ${expired()||(typeof window!=='undefined'&&window.CITY_HIDDENTRY)?'disabled style="display:none"':''}><b>오늘의 시드</b><span class="dim small">${todayKey()} · 오늘은 모두가 같은 출생으로 시작한다${(()=>{const d=loadDaily()[todayKey()];return d&&d.best?` · 오늘 ${d.n}회 도전 · 최고 ${d.best.w?'완주':d.best.y+'년'}`:''})()}</span></button>
       <button class="btn quiet" data-a="records"><b>기록실</b><span class="dim small">만난 적 · 본 엔딩 · 해금 · 최고 기록</span></button>
       <button class="btn quiet" data-a="sim"><b>밸런스 측정</b><span class="dim small">자동 전투를 수백 번 돌려 승률을 본다 (만난 적만 공개)</span></button>
       <button class="btn quiet tmob" data-a="cfg"><b>설정</b><span class="dim small">화면·소리·전투 연출 · 눌러서 연다</span></button>
       <div class="stack tmob" style="gap:8px">${stSec('t_deco','꾸미기 · 전투 중 내 카드',vDeco('mob'),false)}${fbLink()}</div>
       </div>
-      <div class="title-tail">${typeof window!=='undefined'&&window.CITY_SYMTEST?'<button class="btn" data-a="symlab" style="border-color:var(--gold)"><b>🧪 심볼 시험장</b><span class="dim small">무한 체력 전투 · 획득 화면 미리보기 · 장착해 보기 (테섭 전용)</span></button>':''}
+      <div class="title-tail">${typeof window!=='undefined'&&window.CITY_LAEVTEST?'<button class="btn" data-a="laevlab" style="border-color:var(--gold)"><b>⚔ 봉인된 레바테인 시험 전투</b><span class="dim small">단계별 이펙트 · 전용 카드 9장 · 필살기 검격 4회 + 발차기 (시험판 전용)</span></button>':typeof window!=='undefined'&&window.CITY_SYMTEST?'<button class="btn" data-a="symlab" style="border-color:var(--gold)"><b>🧪 심볼 시험장</b><span class="dim small">무한 체력 전투 · 획득 화면 미리보기 · 장착해 보기 (테섭 전용)</span></button>':''}
         <div class="panel stack" style="gap:4px"><span class="eyebrow">지금 고민 중인 방향</span>
         <ul class="small dim" style="margin:0;padding-left:18px;display:grid;gap:3px">${DIRECTION.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>
         ${vRules()}${vPast()}${vTransfer()}</div>`;
@@ -1445,7 +1565,7 @@ export function startUI(E,app){
   function chronSnap(){
     const el=$('endShot');if(!el)return null;
     const cl=el.cloneNode(true),c=G.ch;cl.removeAttribute('id');
-    cl.querySelectorAll('button,script').forEach(x=>x.remove());cl.querySelectorAll('[data-a]').forEach(x=>x.removeAttribute('data-a'));
+    cl.querySelectorAll('button,script,[data-html2canvas-ignore]').forEach(x=>x.remove());cl.querySelectorAll('[data-a]').forEach(x=>x.removeAttribute('data-a'));
     const res=((cl.querySelector('.eyebrow')||{}).textContent||'').trim();
     return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),key:c.seed+'|'+G.year+'|'+res,t:Date.now(),v:UPDATES.v,name:c.name||'',lover:(c.bond&&c.bond.name)||'',lost:!!(c.bond&&c.bond.st==='lost'),lostAge:!!(c.bond&&c.bond.dieBy==='age'),wp:(E.isWs(c)&&c.gear.weapon&&c.gear.weapon.n)||'',kids:((c.bond&&c.bond.kids)||[]).filter(k=>!k.pend).map(k=>k.n),line:careerLine(c),sum:(()=>{try{return buildSumCard().innerHTML}catch(e){return ''}})(),res,yr:G.year,win:!!UI.endWin,dy:c.daily||'',html:cl.outerHTML};
   }
@@ -1510,7 +1630,7 @@ export function startUI(E,app){
   /* 시지프 캐릭터의 73년차 종료 화면: 일반 1막 문구 대신 시지프 전용 문구를 쓴다 */
   const sis73=()=>!!(G&&G.ch&&G.ch.sisEnd&&!G.endless&&!G.infinite&&UI.endWin&&!UI.trueEnd&&!UI.oldEnd&&!UI.outEnd&&!UI.outerEnd&&!UI.overflowEnd&&!UI.crowEnd&&D.sisyphus&&D.sisyphus.act2End);
   const finalDead=dt=>(dt&&dt.id&&CFG.sis.final.includes(dt.id)&&D.sisyphus&&D.sisyphus.collapse.dead[dt.id])||null;
-  const END_HINT={gwmoth:'날개의 병기였던 몸이, 밤에 어울리는 모습으로 끝에서 군림한다',gwroach:'날개의 병기였던 몸이, 무너지지 않는 모습으로 끝에서 군림한다',gwfly:'날개의 병기였던 몸이, 무리를 이끄는 모습으로 끝에서 군림한다',gwhuman:'날개의 병기였던 몸이, 끝에서 사람으로 남는다',clawreturn:'머리의 명령을 끝까지 따른 발톱이 무언가를 가져온다',clawstay:'머리의 명령을 끝까지 따른 발톱이 무언가를 무너뜨린다',arbkeep:'균형을 맞추던 이가 얻은 것의 한쪽을 남기고 끝낸다',arbdown:'균형을 맞추던 이가 지운 뒤에 자리에서 내려온다',libstay:'도서관에 남은 사서의 끝',libclose:'도서관의 문을 닫는 사서의 끝',hermobey:'지령을 끝까지 따른 대행자의 끝',hermfree:'지령 없이 맞이하는 아침',crowsucceed:'복제체의 길 끝에 닿는다',crowrefuse:'복제체의 길 끝에서 돌아오지 못한다',wfree:'열차를 내리는 길이 있다',wrival:'열차 밖에서 제안이 온다',wstay:'열차에 남는 길이 있다',hwmaker:'가주를 세우고 문 밖을 지킨다',hwflee:'후보를 데리고 가문을 떠난다',hwlose:'붉은 누각의 등이 켜진다',hwhost:'선황충을 받아들이고 가주의 자리에 앉는다',hwfree:'선황충을 받아들이지 않고 가주의 자리에 앉는다',hwbreak:'흑수 부하의 재갈을 많이 모아 철함사를 친다',rcorp:'존재를 끝까지 증명한다',death:'어딘가에서 쓰러진다',mind:'정신력이 0이 된다',distort:'정신력이 한계에 닿아 몸이 뒤틀린다',win:CFG.years+'년을 끝까지 산다',true:'제 2막 마지막 등급을 넘는다',outer:'무한 모드에서 스스로 외곽에서 끝낸다',out_seal:'무한 모드에서 균열로 흘러드는 히든 보스를 모두 쓰러뜨린다',out_star:'무한 모드에서 이름난 상대를 아주 많이 이긴다',out_settle:'무한 모드에서 가족과 오래 산다',distwin:'뒤틀린 채로 '+CFG.years+'년을 넘긴다',old:'무한 모드에서 백 살을 넘겨 산다',blank:'출생 화면에서 "어떤 출생 보정도 없이 시작한다"를 눌러 시작하고, 결혼하지 않은 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',blankwed:'출생 화면에서 "어떤 출생 보정도 없이 시작한다"를 눌러 아무것도 없이 시작하고, 결혼한 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',wed:'결혼한 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',lovekill:'뒤틀린 채 사랑하던 이에게 쓰러진다',overflow:''};
+  const END_HINT={gwmoth:'날개의 병기였던 몸이, 밤에 어울리는 모습으로 끝에서 군림한다',gwroach:'날개의 병기였던 몸이, 무너지지 않는 모습으로 끝에서 군림한다',gwfly:'날개의 병기였던 몸이, 무리를 이끄는 모습으로 끝에서 군림한다',gwhuman:'날개의 병기였던 몸이, 끝에서 사람으로 남는다',clawreturn:'머리의 명령을 끝까지 따른 발톱이 무언가를 가져온다',clawstay:'머리의 명령을 끝까지 따른 발톱이 무언가를 무너뜨린다',arbkeep:'균형을 맞추던 이가 얻은 것의 한쪽을 남기고 끝낸다',arbdown:'균형을 맞추던 이가 지운 뒤에 자리에서 내려온다',libstay:'도서관에 남은 사서의 끝',libclose:'도서관의 문을 닫는 사서의 끝',hermobey:'지령을 끝까지 따른 대행자의 끝',hermfree:'지령 없이 맞이하는 아침',crowsucceed:'복제체의 길 끝에 닿는다',crowrefuse:'복제체의 길 끝에서 돌아오지 못한다',wfree:'열차를 내리는 길이 있다',wrival:'열차 밖에서 제안이 온다',wstay:'열차에 남는 길이 있다',hwmaker:'가주를 세우고 문 밖을 지킨다',hwflee:'후보를 데리고 가문을 떠난다',hwlose:'붉은 누각의 등이 켜진다',hwhost:'선황충을 받아들이고 가주의 자리에 앉는다',hwfree:'선황충을 받아들이지 않고 가주의 자리에 앉는다',hwbreak:'흑수 부하의 재갈을 많이 모아 철함사를 친다',rcorp:'존재를 끝까지 증명한다',death:'어딘가에서 쓰러진다',mind:'정신력이 0이 된다',distort:'정신력이 한계에 닿아 몸이 뒤틀린다',win:CFG.years+'년을 끝까지 산다',true:'제 2막 마지막 등급을 넘는다',outer:'무한 모드에서 스스로 외곽에서 끝낸다',out_seal:'무한 모드에서 균열로 흘러드는 히든 보스를 모두 쓰러뜨린다',out_star:'무한 모드에서 이름난 상대를 아주 많이 이긴다',out_settle:'무한 모드에서 가족과 오래 산다',distwin:'뒤틀린 채로 '+CFG.years+'년을 넘긴다',old:'무한 모드에서 백 살을 넘겨 산다',blank:'출생 화면에서 "어떤 출생 보정도 없이 시작한다"를 눌러 시작하고, 결혼하지 않은 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',blankwed:'출생 화면에서 "어떤 출생 보정도 없이 시작한다"를 눌러 아무것도 없이 시작하고, 결혼한 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',wed:'결혼한 채 '+CFG.years+'년을 채우고 제 2막으로 이어 가지 않고 끝낸다',lovekill:'뒤틀린 채 사랑하던 이에게 쓰러진다',overflow:'',letgo:''};
   /* 엔딩 힌트: 그 엔딩으로 이어지는 갈림길을 한 번이라도 지나치면, 소개 문구가 정확한 조건으로 바뀐다 */
   const END_EXACT={gwmoth:'G사 병기 출신으로 히든 장비를 3개 이상 먹어 왕족 인자를 깨우고 "나방 공주"를 고른 뒤, 73년차 "왕족의 자리에 앉는다"를 고른다',gwroach:'G사 병기 출신으로 히든 장비를 3개 이상 먹어 왕족 인자를 깨우고 "바퀴 황제"를 고른 뒤, 73년차 "왕족의 자리에 앉는다"를 고른다',gwfly:'G사 병기 출신으로 히든 장비를 3개 이상 먹어 왕족 인자를 깨우고 "파리 대왕"을 고른 뒤, 73년차 "왕족의 자리에 앉는다"를 고른다',gwhuman:'G사 병기 출신으로 73년차 "인간으로 남는다"를 고른다',clawreturn:'머리의 발톱 해금 출생으로 2막 끝까지 가서 지정사서들과 도서관 관장 아벨을 쓰러뜨리고, 종막에서 "도서관의 힘을 추출한다"를 고른다',clawstay:'머리의 발톱 해금 출생으로 2막 끝까지 가서 지정사서들과 도서관 관장 아벨을 쓰러뜨리고, 종막에서 "도서관을 파괴한다"를 고른다',arbkeep:'조율자 해금 출생으로 2막 끝까지 가서 지정사서들과 도서관 관장 아벨을 쓰러뜨리고, 종막에서 "도서관의 힘을 추출하고 한쪽을 남긴다"를 고른다',arbdown:'조율자 해금 출생으로 2막 끝까지 가서 지정사서들과 도서관 관장 아벨을 쓰러뜨리고, 종막에서 "도서관을 파괴하고 조율의 자리에서 내려온다"를 고른다',libstay:'도서관의 지정사서로 56년차부터 요동치는 붉은 책, 붉은 안개, 추출 통지서, 푸른 잔향, 검은 침묵, 총류의 층, 침묵의 오케스트라를 지나, 71년차 "응시자"에서 "추출을 받아들인다"를 고르고 73년차에 마지막 장을 덮는다',libclose:'도서관의 지정사서로 71년차 "응시자"에서 "추출을 막는다"를 고르고 바랄과 제나를 쓰러뜨린 뒤 73년차에 마지막 장을 덮는다',hermobey:'신탁대행자 · 헤르메스로 38년차 이후 "가족을 없애라"에서 "지령을 따른다"를 고르고, 제 2막 73년차 "같은 단말기"에서 뤼엔을 쓰러뜨린다.',hermfree:'신탁대행자 · 헤르메스로 "가족을 없애라"에서 "지령을 거부한다"를 고르거나 가족 지령을 거부하고, 거부 연전과 헤르메스의 자비를 받은 뒤 제 2막 73년차에 뤼엔을 쓰러뜨린다.',crowsucceed:'까마귀팀 복제체로 2막 끝(73년차)의 "처분 판정서를 쓰는 사람"에서 "총사령관의 자리를 잇는다"를 고르고 총사령관 니콜라이를 쓰러뜨린다.',crowrefuse:'까마귀팀 복제체로 2막 끝(73년차)의 "처분 판정서를 쓰는 사람"에서 "자리를 거부하고 사령관으로 남는다"를 고르고 총사령관 니콜라이를 쓰러뜨린다.',wfree:'W사에서 열차 직원을 고르고, 제 2막(무한 모드)의 "열차에서 내릴 수 있다면"에서 "퇴직 서류에 서명한다"를 고른다.',wrival:'W사에서 열차 직원을 고르고, 제 2막(무한 모드)의 "열차에서 내릴 수 있다면"에서 "웨이페어러 컴퍼니의 제안을 받는다"를 고른다.',wstay:'W사에서 열차 직원을 고르고, 제 2막(무한 모드)의 "열차에서 내릴 수 있다면"에서 "서류를 접어 서랍에 넣는다"를 고른다. ("조금 더 생각해 본다"는 5년 뒤 같은 서류가 다시 온다.)',
     hwmaker:'홍원 2년차에 승계를 내려놓고 흑수가 되어 필두까지 오른다. 후보를 차기 가주로 세우고, 45년차 이후 "철함사의 문 앞"에서 "문 밖에서 주위를 지킨다"를 고른 뒤 55년을 채운다.',
@@ -1521,6 +1641,7 @@ export function startUI(E,app){
     hwlose:'홍원 가주 후보 루트에서 "선황충을 품는다"를 고르고, "홍루의 시험"에서 홍루에게 쓰러진다.',
     rcorp:'R사 부화장 개체로 태어나 R사의 추격을 이겨 내고, 머리의 사자가 나타난 뒤 제 2막의 마지막 상대 "조율자 · 제나"를 쓰러뜨려 금기의 끝에 닿는다',
     death:'전투에서 HP가 0이 되어 쓰러진다',
+    letgo:'무한 모드-베타에서 "떠도는 것의 몫"의 "정신을 온전히 놓아준다"를 고르고, 한 번 더 "놓아준다"를 고른다',
     mind:'정신력이 바닥나 마음이 무너진다. 결혼한 인연이 있으면 목소리가 한 번만 붙잡아 준다',
     distort:'정신력이 바닥난 상태에서 목소리를 전혀 밀어내지 못해 개화하지 못하면 육신이 뒤틀리고, 뒤틀림의 이름을 정한다',
     true:'무한 모드에서 제 2막의 위협 등급을 끝까지 올라 마지막 등급 "발톱과 조율자"를 넘긴다',
@@ -1580,7 +1701,7 @@ export function startUI(E,app){
       return [seen,seen?esc(e.n)+(won?' ✓':''):'???',tx||(seen?'':'하드 완주 후에 어디서 만나는지 알 수 있다')]});
     const got=rows.filter(x=>x[0]).length;
     return `<div class="panel stack" style="gap:6px"><span class="eyebrow">히든 보스 도감 · 만난 ${got}/${rows.length}</span><span class="small dim">보조 히든 장비 ${((r.pity&&r.pity.got)||[]).filter(x=>/^aux_h_/.test(x)).length}/${Object.values(D.enemies).reduce((n,e)=>n+[...((e.drop&&e.drop.gears)||[]),...((e.drop&&e.drop.gear)?[e.drop.gear]:[])].filter(g=>/^aux_h_/.test(g.id||'')).length,0)} · 일반 보스 보조 장비 ${((r.pity&&r.pity.got)||[]).filter(x=>/^aux_b_/.test(x)).length}/${Object.values(D.enemies).reduce((n,e)=>n+[...((e.drop&&e.drop.gears)||[]),...((e.drop&&e.drop.gear)?[e.drop.gear]:[])].filter(g=>/^aux_b_/.test(g.id||'')).length,0)}</span><div class="stack" style="gap:10px">${rows.map(([o,l,h])=>`<div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start"><span class="chip${o?'':' dim'}">${l}</span><span class="small dim" style="white-space:pre-line">${esc(h)}</span></div>`).join('')}</div><p class="small dim">${r.hardClear?'하드 완주 보상: 만나지 못한 상대는 어디서 만나는지, 만난 상대는 얻는 방법이 열려 있다.':'하드 완주를 하면 만나지 못한 상대가 어디서 나오는지 알 수 있다.'}</p></div>`}
-  const ENDS0=[['gwmoth','나방 공주의 밤'],['gwroach','바퀴 황제의 왕좌'],['gwfly','파리 대왕의 식탁'],['gwhuman','인간으로 남은 병기'],['clawreturn','돌아온 발톱'],['clawstay','길을 닫은 발톱'],['arbkeep','한쪽을 남긴 조율자'],['arbdown','내려온 조율자'],['libstay','책이 된 사서'],['libclose','문을 닫는 사서'],['wfree','열차를 내린 사람'],['wrival','열차를 쓰지 않는 계약'],['wstay','출발 신호음 없는 열차'],['rcorp','나는 존재한다'],['hwhost','선황충을 품은 가주'],['hwmaker','가주메이커'],['hwflee','후보를 데리고 떠난 필두'],['hwlose','홍원 군주의 탄생'],['hwfree','홍원의 가주'],['hwbreak','철함사의 목을 친 가주'],['crowsucceed','처분 판정서의 마지막 장'],['hermobey','끝난 지령'],['hermfree','지령 없는 아침'],['crowrefuse','돌아가지 못한 사령관'],['death','쓰러짐'],['mind','정신 붕괴'],['distort','뒤틀림'],['win',CFG.years+'년 완주'],['true','발톱과 조율자 너머'],['outer','외곽에서 끝낸 이야기'],['out_seal','균열이 닫힌 외곽'],['out_star','도시의 별'],['out_settle','외곽의 작은 집'],['out_famblood','불사의 강물'],['out_fampill','금지된 환'],['out_famcrow','배양조의 시간'],['out_famlake','선원의 이름'],['distwin','뒤틀린 채 완주'],['old','늙어도 살아남은'],['blank','아무것도 없는 존재'],['blankwed','아무것도 없는 존재 · 가족'],['wed','함께 넘은 첫 번째 막'],['lovekill','사랑하던 이의 손에'],['overflow','히든 엔딩 · 오버플로우']];
+  const ENDS0=[['gwmoth','나방 공주의 밤'],['gwroach','바퀴 황제의 왕좌'],['gwfly','파리 대왕의 식탁'],['gwhuman','인간으로 남은 병기'],['clawreturn','돌아온 발톱'],['clawstay','길을 닫은 발톱'],['arbkeep','한쪽을 남긴 조율자'],['arbdown','내려온 조율자'],['libstay','책이 된 사서'],['libclose','문을 닫는 사서'],['wfree','열차를 내린 사람'],['wrival','열차를 쓰지 않는 계약'],['wstay','출발 신호음 없는 열차'],['rcorp','나는 존재한다'],['hwhost','선황충을 품은 가주'],['hwmaker','가주메이커'],['hwflee','후보를 데리고 떠난 필두'],['hwlose','홍원 군주의 탄생'],['hwfree','홍원의 가주'],['hwbreak','철함사의 목을 친 가주'],['crowsucceed','처분 판정서의 마지막 장'],['hermobey','끝난 지령'],['hermfree','지령 없는 아침'],['crowrefuse','돌아가지 못한 사령관'],['death','쓰러짐'],['mind','정신 붕괴'],['distort','뒤틀림'],['win',CFG.years+'년 완주'],['true','발톱과 조율자 너머'],['outer','외곽에서 끝낸 이야기'],['out_seal','균열이 닫힌 외곽'],['out_star','도시의 별'],['out_settle','외곽의 작은 집'],['out_famblood','불사의 강물'],['out_fampill','금지된 환'],['out_famcrow','배양조의 시간'],['out_famlake','선원의 이름'],['distwin','뒤틀린 채 완주'],['old','늙어도 살아남은'],['blank','아무것도 없는 존재'],['blankwed','아무것도 없는 존재 · 가족'],['wed','함께 넘은 첫 번째 막'],['lovekill','사랑하던 이의 손에'],['overflow','히든 엔딩 · 오버플로우'],['letgo','무한 모드-베타 · 정신을 놓아주다']];
   const REC_TABS=['요약','칭호','인연','엔딩','히든 보스','출생·소속','심볼','장비','상대'];
   const recTabOf=t=>/^(최고 기록|판 통계)/.test(t)?'요약':/^칭호/.test(t)?'칭호':/^인연/.test(t)?'인연':/^엔딩/.test(t)?'엔딩':/^히든 보스/.test(t)?'히든 보스':/^(히든 출생|소속|타고난 것|해금 출생|히든 직업)/.test(t)?'출생·소속':/^심볼/.test(t)?'심볼':/^특수 장비/.test(t)?'장비':'상대';
   const RFK='cy_recfold',recFold=()=>{try{return JSON.parse(localStorage.getItem(RFK)||'[]')||[]}catch(e){return []}};
@@ -1589,17 +1710,18 @@ export function startUI(E,app){
     const r=loadRec(),X=CFG.endless,u=loadUnlocks();
     const ends0=ENDS0;
     /* 오버플로우(무한 모드 1000살)는 달성하기 전에는 칸도 개수도 보이지 않는다 */
-    const ends=ends0.filter(([k])=>k!=='overflow'||r.endings.includes('overflow'));
+    const ends=ends0.filter(([k])=>!['overflow','letgo'].includes(k)||r.endings.includes(k));
     const groups=[['초반','early'],['중반','mid'],['후반','late'],['보스·이름난 상대','boss'],['히든','hidden']];
     const vis=([id])=>CFG.sis.on||!/^sis_/.test(id);   // 시지프 백화점이 꺼져 있으면 시지프 적은 도감에 보이지 않는다
     const foes=g=>Object.entries(D.enemies).filter(x=>vis(x)&&x[1].tier===g);
     const total=Object.keys(D.enemies).filter(id=>vis([id])).length;
     return `<div class="stack" style="gap:6px;padding-top:12px"><div class="eyebrow">이 브라우저의 기록</div><h2>기록실</h2></div>
-      <div class="seg kinds" style="margin:4px 0">${REC_TABS.map(k=>`<button class="${(UI.recTab||'요약')===k?'on':''}" data-a="rectab" data-i="${k}">${k}</button>`).join('')}</div>
+      <div class="seg kinds rectabs" style="margin:4px 0">${REC_TABS.map(k=>`<button class="${(UI.recTab||'요약')===k?'on':''}" data-a="rectab" data-i="${k}">${k}</button>`).join('')}</div>
       <div class="panel stack" style="gap:6px"><span class="eyebrow">최고 기록</span>
         <div class="row between"><span>가장 오래 산 햇수</span><b class="mono">${r.best.years}년</b></div>
         ${r.hardClear?`<div class="row between"><span>하드 완주</span><b class="mono">${r.hardClear}회</b></div>`:''}${r.easyClear?`<div class="row between"><span>쉬움 완주</span><b class="mono">${r.easyClear}회</b></div>`:''}
         <div class="row between"><span>최고 레벨</span><b class="mono">${r.best.lv||'—'}</b></div>
+        ${r.best.beta?`<div class="row between"><span>무한 모드-베타 · 넘긴 자리</span><b class="mono">${r.best.beta}번째</b></div>`:''}
         <div class="row between"><span>도달한 위협 등급</span><b class="mono">${r.best.grade>=0?X.grades[r.best.grade]:'—'}</b></div>
         <div class="row between"><span>끝낸 판</span><b class="mono">${r.runs}</b></div></div>
       <div class="panel stack" style="gap:6px"><span class="eyebrow">칭호 · 최고 등급에 오른 횟수</span><div class="stack" style="gap:6px">${TITLE_REC.map(n=>{const c=(r.titles||{})[n]||0;return hintRow(c,`${esc(n)} ×${c}`,!c&&r.hardClear&&TITLE_EXACT[n]?'[하드 완주 보상] '+TITLE_EXACT[n]:TITLE_HINT[n])}).join('')}</div></div>
@@ -1779,10 +1901,10 @@ const V1120SEC=[['🆕 카드',[
     ['🔧 카드와 전투',['공격 카드의 숨은 효과가 카드 설명줄에 보입니다.','충전 · 선율 카드를 한쪽만 모으면 짝이 되는 카드를 제안합니다.','전투 순서 줄에 주사위와 속도 보너스가 함께 보입니다.','무한 모드 반동이 4라운드마다 최대 HP의 3%로 바뀌었습니다.','E.G.O 적성자가 개화할 때 카드를 받습니다.']],
     ['🔧 소속과 수정',['새벽 사무소의 카드 이름을 바꾸고 사건 2건을 더했습니다.','엄지 소속의 보상을 조정했습니다.','금기사냥꾼이 공방 거리를 열 수 있습니다. 도서관 손님 풀과 충전 설명을 정리했습니다.']]];
   const V1131SEC=[['🔧 조정과 수정',['황금 재료(황금가죽 · 황금실)를 어디서 얻는지 확인하는 방법을 개선했습니다.','키워드 설명에 덱 시너지를 추가했습니다.']]];
-  const V1132SEC=[['🆕 시지프 인연',['사라졌던 인연 이벤트를 다시 제작했습니다.','이제 시지프 백화점의 르루주(보호) · 르누아르 · 르카키 쪽에서도 인연 이벤트가 생깁니다.']],['🔧 조정과 수정',['시지프에서 나온 뒤에도 르누아르의 보존이 유지되도록 수정하고, 밸런스를 조정했습니다.']]];
-  const NOTICE={id:'v11.3.2',t:'도시의 한 해 '+VERSION+' · 새 소식',
+  const V1140SEC=[['🆕 가족 이야기',['결혼하거나 아이가 생긴 뒤에 겪는 가족 이야기가 30편 넘게 늘었습니다.','어디에 소속되어 있는지에 따라 다른 가족 이야기가 나옵니다.']],['🆕 시지프 인연',['사라졌던 시지프 백화점 인연 이벤트를 다시 만들었습니다.','백화점에서 만난 사람들과도 인연을 이어 갈 수 있습니다.','백화점에서 만난 몇몇 사람과는 결혼할 수도 있습니다.']],['🆕 새 히든 출생',['출생 굴림 어딘가에 새 히든 출생이 하나 숨어 있습니다. 어떤 삶인지는 직접 만나 보세요.']],['🆕 1000살 그 뒤',['1000살 엔딩 뒤에 새 선택지 「무한 모드-베타」가 생겼습니다. 어떤 곳인지는 직접 확인해 보세요.','무한 모드에서 가끔 낯익은 상대가 나타납니다.']],['🔧 조정과 수정',['시지프에서 나온 뒤에도 르누아르의 보존이 유지되도록 고치고, 밸런스를 조정했습니다.','제 2막의 마지막 등급 전투가 다른 사건 때문에 건너뛰어지던 문제를 고쳤습니다.','엔딩 뒤 이어 가는 선택지가 엔딩 문구 바로 아래에 나옵니다.','연출 도중 다른 화면으로 넘어가면 오류가 나던 문제를 고쳤습니다.','카드 목록의 키워드 거르기에 지금 가진 카드의 키워드만 나옵니다.','중지의 받는 피해 감소가 정보 화면에 표시됩니다.','무한 모드 후반의 진행 속도를 조정했습니다.','기록실 탭 배치와 PC 첫 화면의 언어 버튼을 정리하고, 어색한 문장을 다듬었습니다.']]];
+  const NOTICE={id:'v11.4.0',t:'도시의 한 해 '+VERSION+' · 새 소식',
     note:'이 공지는 업데이트 이후 처음 새로 고침한 분께 한 번만 표시됩니다. 확인을 누르면 다시 뜨지 않고, 첫 화면의 "이번 업데이트"에서 다시 볼 수 있습니다.',
-    sec:V1132SEC};
+    sec:V1140SEC};
   /* 공지는 이번 버전 것만 위에 보인다. 버전을 올릴 때: 지금 쓰던 VXXXXSEC를 PAST 맨 앞에 ['vX.Y.Z',VXXXXSEC]로 옮기고, 새 VXXXXSEC를 만들어 NOTICE.sec에 넣는다 */
   const V1029MIX=[['🔧 v10.1.7 조정',['공방 해결사 편의성 증가','연출 강도 차이가 나지 않던 것 수정','환상체 몇 명 조정','라운드마다 HP UI 조정']],['🔧 v10.1.8 조정',['세이브 불러오기 시 해금 목록이 바로 적용되지 않던 문제 수정']],['🔧 v10.1.9 조정',['공방 해결사 보조 장비 종류 선택 · 강화 개편','카드 보상을 받을 때 돈 500안을 함께 지급','R사 팀별 시작 무기 변경','손가락 승급 이벤트 추가']],['🔧 v10.2.0 조정',['호흡이 최대치를 넘어 쌓이던 버그 수정','보호막이 최대치를 넘은 상태에서 카드로 보호막을 얻으면 줄어들던 버그 수정','1000해 달성 이후 불순물 너프']],['🔧 v10.2.1 조정',['무기와 보조 장비로 부여할 수 있는 키워드량을 정리했습니다. 한 키워드당 라운드마다 무기 5, 보조 장비 5까지 부여하고, 둘을 합쳐 최대 10까지 부여할 수 있습니다.','공방 해결사 지팡이의 집중 키워드는 이 제한을 받지 않습니다. 강화 단계가 오를수록 쌓을 수 있는 최대치도 함께 늘어납니다.','위 부여량 제한이 규칙 요약에 빠져 있던 것을 추가했습니다.']],['🔧 v10.2.2 조정',['카드 보상을 받을 때 함께 주는 돈을 500안에서 200안으로 조정했습니다.']],['🔧 v10.2.3 조정',['무기로 거는 파열은 라운드 제한 대신 적중 한 번마다 5까지 부여합니다. 파열은 소모가 빨라 높게 쌓기 어려웠던 점을 고쳤습니다. 쌓이는 최대치는 그대로입니다.']],['🔧 v10.2.4 조정',['흑운회 전용 카드 흑운도를 낼 수 없던 문제를 고쳤습니다. 이제 구름이 3 이상이면 쓸 수 있고, 낼 차례에 구름이 모자라면 불발합니다(앞선 카드로 구름을 채웁니다).','흑운도를 강화했습니다. 주사위 5개 → 6개, 출혈 5 → 7.','카드가 효과를 내려면 필요한 구름이 카드에 표시됩니다.']],['🔧 v10.2.5 조정',['상대 HP 조건이 있는 카드(내부 숙청 · 처형 선고)를 낼 수 없을 때 이유를 카드에 표시합니다.']],['🔧 v10.2.6 조정',['검계·흑운회 보상 패치: 흑운도 강화, 육참·골단 조정, 폭발·반격 배율 표시 수정']],['🔧 v10.2.7 조정',['오늘의 시드가 11월 5일까지 특수 출신과 타고난 것 조합으로 바뀝니다. 타고난 것이 둘 함께 붙는 날도 있습니다.']],['🔧 v10.2.8 조정',['푸른 잔향 난이도를 조정했습니다.']],['🔧 v10.2.9 조정',['장비금지 가시성을 조금 올렸습니다.']]];
 
@@ -1974,7 +2096,7 @@ const V1120SEC=[['🆕 카드',[
       ${vJobRoll()}${vJobPick()}${vOriginPick()}${vBloodPick()}${testPresetPanel()}
       ${b.fateChoices&&!b.fated?`<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow" style="color:var(--gold)">운명이 찾아왔다 · 하나를 고르거나 거절한다</span><span class="small">아무것도 쥐지 않고 태어났지만, 이름 없는 존재에게도 길이 두 갈래로 놓였다.</span>${b.fateChoices.map(r_=>{const h=D.hiddenOrigins.find(x=>x.roll===r_);return `<button class="btn" data-a="fate" data-i="${r_}"><b>${esc(h.n)}</b><span class="small">${esc(h.t)}</span><span class="mono small" style="color:var(--gold)">${esc(h.e)}</span></button>`}).join('')}<button class="btn" data-a="nofate"><b>운명을 거절한다</b><span class="small">아무것도 쥐지 않은 채 그대로 시작한다. 이름 없는 삶, 솔로 엔딩을 노리는 길이다.</span></button></div>`:''}
       <div class="stack"><button class="btn primary" data-a="live" ${(b.relicPick&&!UI.relic)||(b.teamPick&&!UI.team)||(b.fateChoices&&!b.fated)?'disabled':''}>${b.fateChoices&&!b.fated?'운명을 먼저 고른다':b.relicPick&&!UI.relic?'유물을 먼저 고른다':b.teamPick&&!UI.team?'팀을 먼저 고른다':'이 삶을 산다'}</button>
-      ${sisBtns()}${fingerBtns()}${b.blank||UI.job?'':'<button class="btn quiet" data-a="blank">어떤 출생 보정도 없이 시작한다</button>'}<button class="btn quiet" data-a="title"><b>첫 화면으로</b><span class="dim small">출생 굴림을 접고 처음으로 돌아간다</span></button></div>${vSettings()}`;
+      ${sisBtns()}${fingerBtns()}${b.blank||UI.job?'':'<button class="btn quiet" data-a="blank">어떤 출생 보정도 없이 시작한다</button>'}<button class="btn quiet" data-a="title"><b>첫 화면으로</b><span class="dim small">출생 굴림을 접고 처음으로 돌아간다</span></button><button class="btn quiet" data-a="cfg"><b>설정</b><span class="dim small">언어 · 화면 · 소리 · 전투 연출</span></button></div>`;
   }
   /* 6시즌: 출생 규칙 설명 + 표 전체 (이번에 나온 칸 표시) */
   function vBirthHelp(b){
@@ -2158,15 +2280,15 @@ const V1120SEC=[['🆕 카드',[
       {const mv=c.ok&&c.ok.fx&&c.ok.fx.money;if(typeof mv==='number'&&mv!==0){const tag=`<span class="${mv<0?'bad':'good'}">${mv<0?'−':'+'}${Math.abs(mv).toLocaleString('ko-KR')}안</span>`,re=/(^|· )[+−-]?\d[\d,]*안/;hint=re.test(hint)?hint.replace(re,(m,p)=>p+tag):`${tag} · ${hint}`}}
       return {i,hunt:!!(c.ok&&c.ok.fx&&c.ok.fx.sisHunt),html:`<button class="btn" data-a="choose" data-i="${i}"><b>${c.l}</b>${hint?`<span class="mono small dim">${hint}</span>`:''}</button>`};
     }).concat(lockBtns).sort((a,b)=>a.i-b.i).reduce((o,x,k,arr)=>{if(x.hunt){if(!(k>0&&arr[k-1].hunt))o.push('<div class="btn-grid2">');o.push(x.html);if(!(k<arr.length-1&&arr[k+1].hunt))o.push('</div>')}else o.push(x.html);return o},[]).join('');
-    if(ev.pact){const K=CFG.infinite.pact,cs=E.options(G,ev).map(({c,i})=>{const q=c.pc||{};return `<button class="pcard ${ev.pact==='c'?'pc-c':'pc-b'}" data-a="choose" data-i="${i}"><span class="pk">${ev.pact==='c'?'제약':'버프'}</span><b class="pn">${esc(c.l)}</b><span class="pe">${esc(q.e||'')}</span><span class="pm mono small">${q.n||0}/${q.cap||K.cap}번 → ${(q.n||0)+1}번째${q.syn?' · 짝 제약 효과 ×'+K.pairMul:''}</span></button>`}).join('');
-      return `${vHud()}<div class="stack" style="gap:8px"><div class="eyebrow">${yearTag()}${E.age(G)}세의 해</div><h2>${ev.t}</h2><p class="lead" style="white-space:pre-line">${ev.x}</p></div><div class="pcards">${cs}</div>`}
+    if(ev.pact){const K=CFG.infinite.pact,cs=E.options(G,ev).map(({c,i})=>{const q=c.pc||{};const arm=ev.pact==='c'&&UI.pactArm===i;return `<button class="pcard ${ev.pact==='c'?'pc-c':'pc-b'}${arm?' armed':''}" data-a="choose" data-i="${i}"><span class="pk">${ev.pact==='c'?'제약':'버프'}</span><b class="pn">${esc(c.l)}</b><span class="pe">${esc(q.e||'')}</span><span class="pm mono small">${q.n||0}/${q.cap||K.cap}번 → ${(q.n||0)+1}번째${q.syn?' · 짝 제약 효과 ×'+K.pairMul:''}</span>${arm?'<span class="parm mono small">한 번 더 누르면 영구히 받는다</span>':''}</button>`}).join('');
+      return `${vHud()}<div class="stack" style="gap:8px"><div class="eyebrow">${yearTag()}${G.year<1?'출발 전':E.age(G)+'세의 해'}</div><h2>${ev.t}</h2><p class="lead" style="white-space:pre-line">${ev.x}</p></div><div class="pcards">${cs}</div>`}
     /* 검은 가면 허무 루트의 한 번뿐인 장면: 위아래 검은 띠, 색이 빠진 화면, 한 줄씩 나타나는 글. 이름은 이 장면 안에서만 흩어졌다가 돌아온다(저장된 이름은 그대로) */
     if(ev.gl){const nm=[...(ch.name||'이름')],st=2.4;let i=0;
       const row=g=>{const dl=(i++)*st;if(g.x)return `<p class="gline${g.dup?' gdup':''}" style="animation-delay:${dl}s">${g.x}</p>`;
         return `<p class="gline gname g${g.name}" style="animation-delay:${dl}s" aria-label="${esc(ch.name||'')}">${nm.map((c_,k)=>`<span style="animation-delay:${(dl+k*.37).toFixed(2)}s">${esc(c_)}</span>`).join('')}</p>`};
       const body=ev.gl.map(row).join('');
       return `<div class="gscene"><div class="gbar"></div><div class="gbody"><div class="eyebrow gline" style="animation-delay:0s">${ev.t}</div>${body}<div class="stack gline" style="animation-delay:${i*st}s">${btns}</div></div><div class="gbar"></div></div>`}
-    const page=`${vHud()}<div class="stack${ev.shake?' wave-shake':''}" style="gap:8px"><div class="eyebrow">${yearTag()}${E.age(G)}세의 해</div>${(()=>{const W_=window.CITY_SIS,u_=ev.sc&&W_&&(W_['sis_scene_'+ev.sc]||(ev.sc==='rain3'&&W_.sis_scene_rain2));return u_?`<div class="sis-scene sis-scene2" style="background-image:url(${u_})" aria-hidden="true"></div>`:''})()}<h2>${ev.t}</h2>${ev.xs?ev.xs.map(x_=>`<p class="lead">${x_}</p>`).join(''):(sisDayText(ev.x)||`<p class="lead" style="white-space:pre-line">${ev.x}</p>`)}</div><div class="stack">${btns}</div>${officeLegend(ev)}`;
+    const page=`${vHud()}<div class="stack${ev.shake?' wave-shake':''}" style="gap:8px"><div class="eyebrow">${yearTag()}${G.year<1?'출발 전':E.age(G)+'세의 해'}</div>${(()=>{const W_=window.CITY_SIS,u_=ev.sc&&W_&&(W_['sis_scene_'+ev.sc]||(ev.sc==='rain3'&&W_.sis_scene_rain2));return u_?`<div class="sis-scene sis-scene2" style="background-image:url(${u_})" aria-hidden="true"></div>`:''})()}<h2>${ev.t}</h2>${ev.xs?ev.xs.map(x_=>`<p class="lead">${x_}</p>`).join(''):(sisDayText(ev.x)||`<p class="lead" style="white-space:pre-line">${ev.x}</p>`)}</div><div class="stack">${btns}</div>${officeLegend(ev)}`;
     return ev.voices&&G.ch.mind<=CFG.mind.voiceAt&&UI.voicePicked!==ev?page+voiceOverlay(ev):page;
   }
   function nextLabel(){
@@ -2303,6 +2425,7 @@ const V1120SEC=[['🆕 카드',[
       <button class="btn primary" data-a="bondset">이 이름으로 부른다</button></div>`;
   }
   function vFamily(){
+    if(G.ch.beta)return `<div class="panel stack famlock" style="gap:6px"><span class="eyebrow">가족 · 닫힘</span><p class="small dim">이름을 불러 주던 목소리가 기억나지 않는다. 불순물이 된 몸에는 돌아갈 자리가 남아 있지 않다.</p></div>`;
     const ch=G.ch,b=ch.bond,BDc=CFG.bond;if(!b)return '<p class="small dim">가족 없음</p>';
     const R=E.bondData(ch)||{who:''},st=b.st;
     const head=st==='married'?(ch.distForm?'당신을 알아보지 못한다':'배우자'):st==='lost'?'배우자의 죽음':st==='left'?'떠났다':`인연 · ${R.who}`;
@@ -2342,7 +2465,7 @@ const V1120SEC=[['🆕 카드',[
     return `<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow">손가락 가입</span>
       <p class="small">어느 손가락에 설지 고른다. 정하면 그 손가락의 서열표를 따른다.</p>
       ${G.ch.flags&&G.ch.flags.starborn&&!G.ch.pinkyFull?`<button class="btn" data-a="fingerset" data-i="소지"><b>정식 소지</b><span class="small">${esc(D.pinky.t)}</span><span class="mono small" style="color:var(--gold)">서열 없음 · 소지 한 곳에만 선다 (다른 손가락을 고르면 그 서열을 쌓으면서 +소지로 겸한다) · 인 → 의 → 예 → 지 (5년마다 별을 잇는다)</span><span class="small dim">${esc(D.pinky.e)} · 별을 하나 이을 때마다 성도에 그 별을 새긴다 (재료 강화와 별개인 추가 강화: 인 HP · 의 공격 · 예 회피 · 지 피해와 별 잇기) · 네 별을 모두 이으면 '별을 잇다' 한 장 더</span></button>`:''}
-      ${D.orgs.finger.map(n=>{const F=D.fingers[n];return `<button class="btn" data-a="fingerset" data-i="${esc(n)}"><b>${esc(n)}</b><span class="small">${esc(F.trait)}</span><span class="mono small" style="color:var(--gold)">${F.ranks.map(r=>esc(r.n||(r.branch||[]).map(b=>b.n).join(' / '))).join(' → ')}</span><span class="small dim">${esc(fingerPassive(n,0)||'')}</span></button>`}).join('')}</div>`;
+      ${D.orgs.finger.map(n=>{const F=D.fingers[n],fl=G.ch.flags||{};if(n==='중지'&&fl.laev&&(fl.laevA||fl.laevB)&&!(G.ch.aff&&G.ch.aff.name==='중지'))return `<button class="btn" disabled><b>${esc(n)}</b><span class="small dim">장부에서 지워진 이름이다 · 다시 설 수 없다</span></button>`;return `<button class="btn" data-a="fingerset" data-i="${esc(n)}"><b>${esc(n)}</b><span class="small">${esc(F.trait)}</span><span class="mono small" style="color:var(--gold)">${F.ranks.map(r=>esc(r.n||(r.branch||[]).map(b=>b.n).join(' / '))).join(' → ')}</span><span class="small dim">${esc(fingerPassive(n,0)||'')}</span></button>`}).join('')}</div>`;
   }
   function vStarPick(){
     return `<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow">별에 선택받은 칼</span>
@@ -2464,7 +2587,7 @@ const V1120SEC=[['🆕 카드',[
     const supBtns=(()=>{const ch=G.ch,K=CFG.supply,have=Object.keys(K.items).filter(id=>((ch.supply||{})[id]||0)>0);if(!have.length)return FIGHT==='auto'&&!UI.paused?'':'<div class="small dim" style="flex:1 1 100%">소모품 없음 · 공방 거리의 소지품에서 살 수 있다</div>';if(C.supplyRound===C.round)return '';return `<div class="row" style="gap:6px;flex-wrap:wrap;flex:1 1 100%">${have.map(id=>`<button class="chip" data-a="csupply" data-i="${id}">${esc(E.supplyName(ch,id))} ×${ch.supply[id]} · ${esc(K.items[id].e)}</button>`).join('')}</div>`})();
     const fleeBtn=X.name&&D.enemies[C.id]&&D.enemies[C.id].flee&&!E.lakeNoFlee(G.ch,C.id)?`<button class="btn" data-a="flee"><b>도주를 시도한다</b><span class="mono small dim">1d100 + 회피·속도 보정 ≥ ${D.enemies[C.id].flee.dc} · 실패하면 이번 라운드는 공격만 받는다</span></button>`:'';
     UI.cbar=FIGHT==='auto'?`${UI.paused?supBtns:''}<button class="btn${UI.paused?' primary':''}" data-a="pause"><b>${UI.paused?'이어서 진행':'일시정지'}</b></button>${fleeBtn}<button class="btn quiet" data-a="fightmode" data-i="pick">직접 고르기로 바꾸기</button>`
-      :`${supBtns}<button class="btn primary" data-a="go">${UI.sel.length?'행동 개시':'카드 없이 방어 자세'}</button>${fleeBtn}<button class="btn quiet" data-a="fightmode" data-i="auto">자동 전투로 바꾸기</button>`;
+      :`${supBtns}<button class="btn ${UI.sel.length?'primary':'quiet'}" data-a="go">${UI.sel.length?'행동 개시':'카드 없이 방어 자세'}</button>${fleeBtn}<button class="btn quiet" data-a="fightmode" data-i="auto">자동 전투로 바꾸기</button>`;
     /* 빛 회복 카드(gain)는 내는 순간 빛이 그만큼 늘어난다 */
     const cost=UI.sel.reduce((a,i)=>a+E.cardCost(P,D.cards[P.hand[i]])-(D.cards[P.hand[i]].gain||0),0),left=P.light-cost;
     const cards=P.hand.map((id,i)=>{
@@ -2479,7 +2602,7 @@ const V1120SEC=[['🆕 카드',[
       ${P.index&&P.starId?(P.oracle?`<div class="termBar" data-k="${C.round}:${P.starId}" data-t="${esc('지령 · '+D.cards[P.starId].n)}"><div class="tm">· · · · ·</div><div class="small">지령 수행 +1 (지금 ${P.presc||0}/${CFG.oracle.presc}) · 호흡 +4 · 받는 피해 −5%씩${P.herm?` · 타수 ${P.herm.wait?'(퓨리오소를 쓸 때까지 멈춤)':P.herm.n}`:''}${UI.sel.some(j=>j===P.starSlot)?' · <b class="good">✔ 수신한 지령을 따른다</b>':''}</div></div>`:`<div class="prescBar"><b>📜 이번 라운드 지령</b> · <b>${esc(D.cards[P.starId].n)}</b>을(를) 내라 <span class="small">→ 지령 수행 +1 (지금 ${P.presc||0}/5) · 호흡 +4 · 받는 피해 −5%씩</span>${UI.sel.some(j=>j===P.starSlot)?' <b class="good">✔ 지령 카드를 골랐다</b>':''}</div>`):''}
       ${triBar(P)}${formBar(P)}
       ${egoBar(C.ch)}
-      <div class="row between"><span class="eyebrow">손패 · 고른 순서대로 위 순서에 들어간다</span><span class="mono" style="color:var(--gold)">${P.distorted?'빛 없음':`빛 ${left}/${P.light}`}</span></div>
+      <div class="row between"><span class="eyebrow">손패 · 고른 순서대로 행동한다</span><span class="mono" style="color:var(--gold)">${P.distorted?'빛 없음':`<span class="dim small" style="font-family:var(--sans)">카드 숫자만큼 소모 · </span>빛 ${left}/${P.light}`}</span></div>
       <div class="hand">${cards}</div>
       ${FIGHT==='auto'?`<div class="check">${UI.paused?'일시정지 · 다음 라운드를 기다린다':'자동 전투 중 · 카드를 알아서 고르고 진행한다'}</div>`:''}
       ${M?log:''}`;   /* 전투 화면 아래의 설정은 없앴다: 오른쪽 위 설정(⚙)과 같은 일을 하고, 누르면 전투 화면이 초기화되듯 돌아가서 헷갈렸다 */
@@ -2689,7 +2812,16 @@ const V1120SEC=[['🆕 카드',[
     const c=G.ch,w=UI.endWin,dt=UI.death,X=CFG.endless,gi=E.gradeAt(G.year),tr=w&&UI.trueEnd,df=c.distForm;
     /* 전투 중 E.G.O 개화·뒤틀림 이름을 정하기 전에 판이 끝났으면(전투에서 쓰러짐 등) 결과 화면에서 먼저 정한다 */
     if(c.namePend)return `<div class="stack" style="gap:12px"><div class="eyebrow">이야기를 끝내기 전에</div>${vNamePend()}</div>`;
-    return `<div id="endShot" class="stack" style="gap:12px"><div class="stack" style="gap:8px;padding-top:12px"><div class="eyebrow"${df?' style="color:#c25050"':''}>${UI.overflowEnd?'히든 엔딩 · 오버플로우':df?distEyebrow(w,tr,dt):UI.outEnd?OUTEND[UI.outEnd][0]:UI.outerEnd?'외곽에서 이야기를 끝냈다':UI.oldEnd?'히든 엔딩 · 늙었다는 것은 살아남았다는 것':tr?'발톱과 조율자를 넘어섰다':blankEnd(c,w)?BLANK_END[blankEnd(c,w)][0]:w?(sis73()?D.sisyphus.act2End.head:CFG.years+'년을 살아냈다'):dt&&dt.id==='hongru'?'홍원에 군주가 태어났다':dt&&dt.hunt&&G.ch.distForm?'당신은 사랑하던 이의 손에 쓰러졌다':dt&&dt.cause==='distort'?'당신은 뒤틀렸다':cityN()+'는 당신을 기억하지 않는다'} · ${E.age(G)}세</div>
+    /* 이어 가는 선택(제 2막·무한 모드·베타 등)은 엔딩 문구 바로 아래에 둔다: 긴 행적·기록 아래로 내려가 놓치던 문제. 엔딩 이미지에는 들어가지 않는다 */
+    const contH=`      ${w&&!SISSHARE&&!G.endless?`<div class="panel stack" style="gap:6px"><span class="eyebrow">${sis73()?D.sisyphus.act2End.panel.eye:'제 1막 종료'}</span><p class="small">${sis73()?D.sisyphus.act2End.panel.x.replace('{span}',X.span).replace('{grades}',X.grades.join(' → ')):`여기서 끝내도 된다. 제 2막이 시작되면 ${X.span}년마다 도시의 위협 등급이 오른다. ${X.grades.join(' → ')}. 마지막 등급을 넘기면 제 2막의 결말이다. 도중에 쓰러지면 거기까지가 기록이 된다.`}</p><button class="btn primary" data-a="endless">${sis73()?D.sisyphus.act2End.panel.btn:'제 2막 시작'}</button></div>`:''}
+      ${w&&!SISSHARE&&UI.outEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">무한 모드 엔딩</span><p class="small">여기서 끝내도 된다. 계속 살아가면 무한 모드가 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
+      ${w&&!SISSHARE&&UI.overflowEnd&&CFG.beta&&CFG.beta.on&&!G.ch.beta?`<div class="panel stack" style="gap:6px"><span class="eyebrow">무한 모드-베타</span><p class="small">여기서 끝내도 된다. 계속 떠돌면 해는 더 흐르지 않고, 어긋난 자리에서 마주치는 것들과 쓰러질 때까지 싸운다. 이긴 뒤에는 조금만 회복하고, 전투에서 입은 상처의 절반은 그 전투 안에서 아물지 않는다. 몇 번째까지 넘겼는지가 기록이 된다.</p><button class="btn primary" data-a="betago">계속 떠돈다</button></div>`:''}
+      ${w&&!SISSHARE&&UI.oldEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">히든 엔딩</span><p class="small">여기서 끝내도 된다. 계속 살아가면 무한 모드가 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
+      ${w&&!SISSHARE&&(UI.hwEnd||UI.rbEnd)&&G.endless&&!UI.trueEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">이야기의 끝</span><p class="small">여기서 끝내도 된다. 계속 살아가면 제 2막이 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
+      ${w&&!SISSHARE&&INF_KEYS.includes(UI.crowEnd)&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 ${INF_WHY[UI.crowEnd]}. 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}
+      ${w&&!SISSHARE&&UI.crowEnd==='crowrefuse'&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 외곽의 차원에 발이 묶인 채 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}
+      ${w&&!SISSHARE&&UI.trueEnd&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 머리에게 외곽으로 쫓겨난 셈이 되어 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}`;
+    return `<div id="endShot" class="stack" style="gap:12px"><div class="stack" style="gap:8px;padding-top:12px"><div class="eyebrow"${df?' style="color:#c25050"':''}>${UI.overflowEnd?'히든 엔딩 · 오버플로우':df?distEyebrow(w,tr,dt):UI.outEnd?OUTEND[UI.outEnd][0]:UI.outerEnd?'외곽에서 이야기를 끝냈다':UI.oldEnd?'히든 엔딩 · 늙었다는 것은 살아남았다는 것':tr?'발톱과 조율자를 넘어섰다':blankEnd(c,w)?BLANK_END[blankEnd(c,w)][0]:w?(sis73()?D.sisyphus.act2End.head:CFG.years+'년을 살아냈다'):dt&&dt.cause==='letgo'?'무한 모드-베타 · 정신을 놓아주었다':dt&&dt.id==='hongru'?'홍원에 군주가 태어났다':dt&&dt.hunt&&G.ch.distForm?'당신은 사랑하던 이의 손에 쓰러졌다':dt&&dt.cause==='distort'?'당신은 뒤틀렸다':cityN()+'는 당신을 기억하지 않는다'} · ${E.age(G)}세</div>
       <h1 style="color:${c.color}">${esc(c.name||careerLine(c))}</h1>
       ${c.name?`<div class="mono small" style="color:${c.color}">${careerLine(c)}</div>`:''}
       ${df?`<div><span class="chip" style="color:#c25050;border-color:#c25050">뒤틀림 · ${esc(df.n)}</span></div>`:''}
@@ -2698,9 +2830,11 @@ const V1120SEC=[['🆕 카드',[
       ${E.isWs(c)&&(c.gear.weapon||c.gear.armor)?`<div class="row" style="gap:6px;flex-wrap:wrap">${[c.gear.weapon,c.gear.armor].filter(Boolean).map(g=>`<span class="chip">공방 ${g.slot==='weapon'?'무기':'방어구'} · ${esc(g.n)}</span>`).join('')}</div>`:''}
       ${(c.bond&&(c.bond.kids||[]).length)?`<div class="row" style="gap:6px;flex-wrap:wrap">${c.bond.kids.map(k=>{const a=Math.max(0,G.year-k.born);if(k.dead)return `<span class="chip" style="opacity:.75">아이 · ${esc(k.n)} (${k.dead==='old'?'수명을 다해 세상을 떠났다':k.dead==='left'?'원망 속에 곁을 떠났다':(k.dead==='herm'?'지령 끝에 잃었다':'토벌 의뢰에서 쓰러졌다')}${k.dieYear?' · '+k.dieYear+'년차':''})</span>`;return `<span class="chip">아이 · ${esc(k.n)} ${a}세${a>=CFG.bond.kid.adult?' · '+esc((D.bond.kidJobs.find(j=>j.k===k.job)||{}).l||"자기 길을 간다"):''}</span>`}).join('')}</div>`:''}
       ${c.title?`<div><span class="chip" style="color:var(--gold);border-color:var(--gold)">${c.titleKind==='top'?'칭호':T.titleLabel} · ${esc(c.title)}</span>${c.title2?` <span class="chip" style="color:var(--gold);border-color:var(--gold)">칭호 · ${esc(c.title2)}</span>`:''}</div>`:''}
-      ${!w&&dt?`<div class="mono small bad">${dt.year}년차 · ${dt.cause==='distort'?'뒤틀림':dt.cause==='sunk'?'배가 가라앉았다':dt.cause==='mind'?'정신 붕괴로 쓰러졌다':finalDead(dt)?esc(finalDead(dt)):esc(dt.foe)+'에게 쓰러졌다'}${dt.hidden?' (히든 보스)':''}</div>`:''}
+      ${!w&&dt&&G.ch.beta?`<div class="mono small">무한 모드-베타 · 어긋난 자리 ${G.ch.betaN||0}번째까지 넘겼다${dt.cause==='letgo'?' · 그 뒤 정신을 놓아주었다':''}</div>`:''}
+      ${!w&&dt?`<div class="mono small bad">${dt.year}년차 · ${dt.cause==='distort'?'뒤틀림':dt.cause==='sunk'?'배가 가라앉았다':dt.cause==='mind'?'정신 붕괴로 쓰러졌다':dt.cause==='letgo'?'어긋난 자리에서 정신을 놓아주었다':finalDead(dt)?esc(finalDead(dt)):esc(dt.foe)+'에게 쓰러졌다'}${dt.hidden?' (히든 보스)':''}</div>`:''}
       <div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip" style="color:${c.hard?'#c25050':c.easy?'#6aa0c4':'var(--fg)'};border-color:currentColor">난이도 · ${diffOf(c)}</span><span class="mono small dim" style="align-self:center">시드 ${c.seed}</span></div>
-      <p class="lead">${UI.overflowEnd?'이름 없는 불순물이 되다. 천 살이 차자 이름이 먼저 떨어져 나갔다. 당신은 이 세계에 맞지 않는 것, 이름 없는 불순물이 되었다. 이제 다른 세상의 어긋난 자리를 떠돈다. 그곳에서 누군가 당신을 마주친다면, 당신은 그에게 맞서야 할 불순물이다.':df?distLead(c,w,tr,dt):UI.outEnd?OUTEND[UI.outEnd][1]:UI.outerEnd?'머리가 닫은 문 바깥, 아무도 이름을 붙이지 않은 땅에서 당신은 걸음을 멈췄다. 괴수들의 울음이 멀어졌다. 쫓겨난 것이 아니라 스스로 닿은 자리라고, 누군가는 기록할 것이다.':UI.oldEnd?'백 살을 넘겼다. 이 도시에서 늙는다는 것은 끝까지 이겨 왔다는 뜻이다.':blankEnd(c,w)?BLANK_END[blankEnd(c,w)][1]+hwTail(c,blankEnd(c,w)):dt&&dt.id==='hongru'?'홍루가 가주의 자리 앞에서 붕대를 천천히 풀었다. 주인을 잃은 열 흑수가 그의 곁으로 모였다. 붉은 누각의 등이 하나씩 켜졌고, 홍원에는 군주가 살게 되었다. 이 세계에서 홍원 군주는 그렇게 태어났다.':dt&&dt.cause==='distort'?'당신의 모양을 한 무언가가 골목에 남았다. 사람들은 그것을 더 이상 당신의 이름으로 부르지 않는다.':dt&&dt.cause==='sunk'?'배가 호수 밑으로 가라앉았다. 선원들의 이름을 부르는 소리가 물결에 묻혔다.':dt&&dt.cause==='mind'?'몸은 멀쩡했지만, 마음이 먼저 꺼졌다.':tr?'바랄의 발톱도, 제나의 봉인도 당신을 멈추지 못했다. 금기를 정하던 쪽이 처음으로 질문을 받았고, 도시의 문은 한 번도 닫힌 적 없는 방향으로 한 뼘 열렸다. 당신을 부르는 이름은 도시의 어느 장부에도 맞지 않았다. 끝이라고 불리던 자리 너머로 외곽이 이어진다.':endLead(c,w)}</p>
+      <p class="lead">${UI.overflowEnd?'이름 없는 불순물이 되다. 천 살이 차자 이름이 먼저 떨어져 나갔다. 당신은 이 세계에 맞지 않는 것, 이름 없는 불순물이 되었다. 이제 다른 세상의 어긋난 자리를 떠돈다. 그곳에서 누군가 당신을 마주친다면, 당신은 그에게 맞서야 할 불순물이다.':df?distLead(c,w,tr,dt):UI.outEnd?OUTEND[UI.outEnd][1]:UI.outerEnd?'머리가 닫은 문 바깥, 아무도 이름을 붙이지 않은 땅에서 당신은 걸음을 멈췄다. 괴수들의 울음이 멀어졌다. 쫓겨난 것이 아니라 스스로 닿은 자리라고, 누군가는 기록할 것이다.':UI.oldEnd?'백 살을 넘겼다. 이 도시에서 늙는다는 것은 끝까지 이겨 왔다는 뜻이다.':blankEnd(c,w)?BLANK_END[blankEnd(c,w)][1]+hwTail(c,blankEnd(c,w)):dt&&dt.cause==='letgo'?'붙잡고 있던 마지막 것을 놓았다. 무기를 쥐는 법도, 싸우는 법도 함께 흘러내렸다. 남은 몸은 다른 세상의 어긋난 자리로 흘러가, 언젠가 누군가의 앞에 낯익은 불순물로 선다. 쓰러뜨려도, 정신이 없는 몸은 다시 일어난다.':dt&&dt.id==='hongru'?'홍루가 가주의 자리 앞에서 붕대를 천천히 풀었다. 주인을 잃은 열 흑수가 그의 곁으로 모였다. 붉은 누각의 등이 하나씩 켜졌고, 홍원에는 군주가 살게 되었다. 이 세계에서 홍원 군주는 그렇게 태어났다.':dt&&dt.cause==='distort'?'당신의 모양을 한 무언가가 골목에 남았다. 사람들은 그것을 더 이상 당신의 이름으로 부르지 않는다.':dt&&dt.cause==='sunk'?'배가 호수 밑으로 가라앉았다. 선원들의 이름을 부르는 소리가 물결에 묻혔다.':dt&&dt.cause==='mind'?'몸은 멀쩡했지만, 마음이 먼저 꺼졌다.':tr?'바랄의 발톱도, 제나의 봉인도 당신을 멈추지 못했다. 금기를 정하던 쪽이 처음으로 질문을 받았고, 도시의 문은 한 번도 닫힌 적 없는 방향으로 한 뼘 열렸다. 당신을 부르는 이름은 도시의 어느 장부에도 맞지 않았다. 끝이라고 불리던 자리 너머로 외곽이 이어진다.':endLead(c,w)}</p>
+      ${contH.trim()?`<div data-html2canvas-ignore="true" class="stack endcont" style="gap:10px">${contH}</div>`:''}
       ${kinLine(c,w,dt)}
       ${w?`<div class="panel stack" style="gap:8px"><span class="eyebrow">행적</span>${epilogue(c,w,tr).map(t=>`<p class="small" style="line-height:1.65">${t}</p>`).join('')}</div>`:''}
       ${vRecord(c,w,gi)}
@@ -2712,20 +2846,13 @@ const V1120SEC=[['🆕 카드',[
       ${vDailyCmp()}
       ${UI.symNew?`<div class="panel stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">심볼 획득</span><p class="small">${esc(UI.symNew)} 심볼을 얻었다. 꾸미기에서 이름 앞에 달 수 있다.</p></div>`:''}
       ${UI.newOrigin?`<div class="panel stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">출생 해금</span><p class="small">${esc(UI.newOrigin)} 출생을 이제 골라서 시작할 수 있다. 출생 화면의 '해금된 출생'에서 고른다.</p></div>`:''}
-      ${w&&!SISSHARE&&!G.endless?`<div class="panel stack" style="gap:6px"><span class="eyebrow">${sis73()?D.sisyphus.act2End.panel.eye:'제 1막 종료'}</span><p class="small">${sis73()?D.sisyphus.act2End.panel.x.replace('{span}',X.span).replace('{grades}',X.grades.join(' → ')):`여기서 끝내도 된다. 제 2막이 시작되면 ${X.span}년마다 도시의 위협 등급이 오른다. ${X.grades.join(' → ')}. 마지막 등급을 넘기면 제 2막의 결말이다. 도중에 쓰러지면 거기까지가 기록이 된다.`}</p><button class="btn primary" data-a="endless">${sis73()?D.sisyphus.act2End.panel.btn:'제 2막 시작'}</button></div>`:''}
-      ${w&&!SISSHARE&&UI.outEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">무한 모드 엔딩</span><p class="small">여기서 끝내도 된다. 계속 살아가면 무한 모드가 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
-      ${w&&!SISSHARE&&UI.oldEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">히든 엔딩</span><p class="small">여기서 끝내도 된다. 계속 살아가면 무한 모드가 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
-      ${w&&!SISSHARE&&(UI.hwEnd||UI.rbEnd)&&G.endless&&!UI.trueEnd?`<div class="panel stack" style="gap:6px"><span class="eyebrow">이야기의 끝</span><p class="small">여기서 끝내도 된다. 계속 살아가면 제 2막이 이어진다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="oldgo">계속 살아간다</button></div>`:''}
-      ${w&&!SISSHARE&&INF_KEYS.includes(UI.crowEnd)&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 ${INF_WHY[UI.crowEnd]}. 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}
-      ${w&&!SISSHARE&&UI.crowEnd==='crowrefuse'&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 외곽의 차원에 발이 묶인 채 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}
-      ${w&&!SISSHARE&&UI.trueEnd&&!G.infinite?`<div class="panel stack" style="gap:6px"><span class="eyebrow">제 2막 · 무한 모드</span><p class="small">여기서 끝내도 된다. 계속 살아가면 머리에게 외곽으로 쫓겨난 셈이 되어 위협 보정이 끝없이 오르고, ${CFG.infinite.every}년마다 외곽의 괴수(더 강해진 불순물)가 나타나며, 루트 전용 히든 보스를 만날 확률이 오른다. 도중에 쓰러지면 거기까지가 기록이 된다.</p><button class="btn primary" data-a="infinite">무한 모드로 계속한다</button></div>`:''}
       ${(()=>{const L=shTitles(c);if(L.length<1)return '';const cur=shTitle(c);return `<div class="row between" style="gap:8px;align-items:center"><span class="small dim">공유에 쓸 칭호</span><select id="shTitle" style="flex:1;max-width:60%;font:inherit;font-size:13px">${L.map(t=>`<option value="${esc(t)}"${cur===t?' selected':''}>『${esc(t)}』</option>`).join('')}<option value=""${cur===''?' selected':''}>칭호 없음</option></select></div>`})()}
       <div class="row" style="gap:8px"><button class="btn quiet" style="flex:1" data-a="share">기록 공유</button></div>
       <div class="row" style="gap:8px"><button class="btn quiet" style="flex:1" data-a="saveimg">엔딩 그대로 저장</button><button class="btn quiet" style="flex:1" data-a="saveimg2">정리해서 저장</button></div>
       ${UI.imgUrl?`<p class="small dim">저장이 막힌 환경이다. 아래 이미지를 길게 눌러 저장한다.</p><img src="${UI.imgUrl}" alt="엔딩 기록 이미지" style="width:100%;border-radius:8px">`:''}
       ${UI.shareMsg?`<p class="small dim">${UI.shareMsg}</p>`:''}${UI.shareText?`<input id="shareBox" readonly value="${esc(UI.shareText)}" onclick="this.select()" style="width:100%;font:inherit;font-size:13px">`:''}
       ${w&&((!G.endless)||UI.outEnd||UI.oldEnd||((UI.hwEnd||UI.rbEnd)&&G.endless&&!UI.trueEnd)||(UI.trueEnd&&!G.infinite)||(UI.crowEnd==='crowrefuse'&&!G.infinite)||(INF_KEYS.includes(UI.crowEnd)&&!G.infinite))?'<button class="btn quiet" data-a="finish">여기서 끝낸다 (이 판의 저장 삭제)</button>':''}
-      ${UI.confirmNew==='start'&&endCanResume()?'<p class="small bad" style="margin:0 0 6px">이 판은 여기서 끝나고, 이어서 살 수 없게 된다. 정말 다시 태어나려면 한 번 더 누른다.</p>':''}<div class="endbar"><button class="btn ${w&&!G.endless?'quiet':'primary'}" data-a="start">${UI.confirmNew==='start'&&endCanResume()?'정말 다시 태어난다':'다시 태어난다'}</button><button class="btn quiet" data-a="title">처음 화면</button></div>`;
+      ${UI.confirmNew==='start'&&endCanResume()?'<p class="small bad" style="margin:0 0 6px">이 판은 여기서 끝나고, 이어서 살 수 없게 된다. 정말 다시 태어나려면 한 번 더 누른다.</p>':''}<div class="endbar"><button class="btn ${(w&&!G.endless)||contH.trim()?'quiet':'primary'}" data-a="start">${UI.confirmNew==='start'&&endCanResume()?'정말 다시 태어난다':'다시 태어난다'}</button><button class="btn quiet" data-a="title">처음 화면</button></div>`;
   }
   /* 기록 링크: 기록을 주소(#r=...) 안에 담는다. 서버 없이 열린다 */
   const PAGES='https://cityyear-fanmade.github.io/city-year/';
@@ -2975,7 +3102,7 @@ const V1120SEC=[['🆕 카드',[
     const grade=G.endless?(gi>=0?X.grades[gi]:'—'):'—';
     const line=G.endless?(w?`${X.grades.length}개 위협 등급을 모두 넘겼다.`:`${grade} 등급에서 멈췄다.`):w?(sis73()?D.sisyphus.act2End.line.replace('{y}',G.year):`${CFG.years}년을 끝까지 버텼다.`):lived>CFG.years?`${lived}년을 살았다.`:`${CFG.years}년 중 ${lived}년을 살았다.`;
     return `<div class="panel stack" style="gap:6px"><span class="eyebrow">기록</span>
-      <div class="row between"><span>산 햇수</span><b class="mono">${lived}년 · ${E.age(G)}세</b></div>
+      <div class="row between"><span>산 햇수</span><b class="mono">${lived}년 · ${E.age(G)}세${!w&&lived<G.year?` <span class="dim small">(${G.year}년차 도중)</span>`:''}</b></div>
       ${G.endless?`<div class="row between"><span>도달한 위협 등급</span><b class="mono">${grade}</b></div>`:''}
       <div class="row between"><span>최종 자리</span><b class="mono">${careerLine(c)}</b></div>
       ${mini.length?`<div class="row between"><span>쓰러뜨린 이름난 상대</span><b class="mono">${mini.join(' · ')}</b></div>`:''}
@@ -2998,38 +3125,75 @@ const V1120SEC=[['🆕 카드',[
   /* ===== 타격 모션 시험실 (dist/motion-lab.html 빌드에서만 켜진다) ===== */
   const LABW=[['칼 (베기)',{n:'식칼'}],['대검 (X자)',{n:'대검'}],['창 (찌르기)',{n:'창'}],['낫 (할퀴기)',{n:'낫'}],['망치 (충격 고리)',{n:'망치'}],['무기 없음 (키워드로 결정)',null]];
   const LABS=[['하얀 발톱',{n:'하얀 발톱',id:'job_claw'}],['미미크리',{n:'미미크리',id:'w_mimicry'}],['다 카포',{n:'다 카포',id:'w_dacapo'}],['궁니르',{n:'궁니르',id:'gungnir'}],['절대음감',{n:'절대음감',id:'w_perfectpitch'}],['레바테인 · 봉인',{n:'레바테인',id:'laev_sealed'}],['레바테인 · 1단계',{n:'레바테인',id:'laev_s1'}],['레바테인 · 2단계',{n:'레바테인',id:'laev_s2'}],['레바테인 · 해방',{n:'레바테인',id:'laev'}],...[1,2,3,4,5,6,7,8,9].map(k=>['검은 침묵의 장갑 '+k,{n:'검은 침묵의 장갑',id:'w_blacksilence',note:'장갑 1d9 '+k}])];
-  const LABN=[['발톱 (하얀 발톱 · 바랄)',{n:'하얀 발톱',fxv:'n_claw'}],['조율자 · 봉인의 요정 (황금)',{n:'봉인의 요정',fxv:'n_fairy_g'}],['조율자 · 제나의 요정 (검은빛)',{n:'제나의 요정',fxv:'n_fairy_b'}],['붉은 안개 · 미미크리 프로토타입',{n:'미미크리 (프로토타입)',fxv:'n_mist'}],['보라눈물 · 참격 (한 번 크게 벰)',{n:'보랏빛 사복검',fxv:'n_vi_slash'}],['보라눈물 · 관통 (한 점 찌르기)',{n:'보랏빛 사복검',fxv:'n_vi_pierce'}],['보라눈물 · 타격 (뱀처럼 여러 갈래)',{n:'보랏빛 사복검',fxv:'n_vi_snake'}],['보라눈물 · 방어 (방벽)',{n:'보랏빛 사복검',fxv:'n_vi_guard'}],['레바테인 · 봉인 (선 위주)',{n:'레바테인',id:'laev_sealed',fxv:'n_lev0'}],['레바테인 · 1단계',{n:'레바테인',id:'laev_s1',fxv:'n_lev1'}],['레바테인 · 2단계',{n:'레바테인',id:'laev_s2',fxv:'n_lev2'}],['레바테인 · 해방 완료 (푸른 화염)',{n:'레바테인',id:'laev',fxv:'n_lev3'}],['공방 무기 · 흡수 0개 (금속 불꽃)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws0'}],['공방 무기 · 흡수 1~3개 (1개째 변화)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws1'}],['공방 무기 · 흡수 4~6개 (검기)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws2'}],['공방 무기 · 흡수 7~9개',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws3'}],['공방 무기 · 흡수 10개 (완전 변환)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws4'}],['환도 (전용 · 룬)',{n:'환도',fxv:'n_rune'}],['서가의 책갈피 / 금서',{n:'서가의 책갈피',fxv:'n_book'}],['절대음감',{n:'절대음감',fxv:'n_pitch'}],['황혼',{n:'황혼',fxv:'n_twilight'}],['천퇴성도 (뇌횡 · 붉은 노란 검기)',{n:'천퇴성도',fxv:'n_geom1'}],['동부십검 (엄지 검술 · 같은 검기, 조금 작게)',{n:'동부십검',fxv:'n_geom2'}],['W사 무기 · 1등급 (가늘게)',{n:'차원 도 · 균열',fxv:'n_warp1'}],['W사 무기 · 2등급',{n:'차원 도 · 절단',fxv:'n_warp2'}],['W사 무기 · 3등급',{n:'차원 도 · 공간',fxv:'n_warp3'}],['W사 무기 · 4등급',{n:'차원 도 · 단절',fxv:'n_warp4'}],['W사 무기 · 5등급 (기존 크기)',{n:'차원 도 · 종단',fxv:'n_warp5'}],['검지 · 지령 집행도 (파란 꽃잎 5장)',{n:'지령 집행도',fxv:'n_finger'}],['중지 · 중지 사슬 (타격 + 보라 오라)',{n:'중지 사슬',fxv:'n_chain'}],['쌍수대도',{n:'쌍수대도',fxv:'n_ssang'}],['대부의 권총',{n:'대부의 권총',fxv:'n_gun'}],['쪽빛 노인의 작살 (이전 설계: 굵은 관통선 + 물보라)',{n:'쪽빛 노인의 작살',fxv:'n_harp'}],['궁니르 (노랑 · 연속 찌르기 · 룬)',{n:'궁니르',id:'gungnir',fxv:'n_gung2'}],['쪽빛 노인의 작살 (기존 궁니르 이펙트: 흰 빔 + 푸른 고리)',{n:'쪽빛 노인의 작살',fxv:'n_gung'}],['앙갚음의 칼 (중지의 큰누님)',{n:'앙갚음의 칼',fxv:'n_grudge'}],['왜곡된 지휘봉 (뒤틀린 얀)',{n:'왜곡된 지휘봉',fxv:'n_baton'}],['아라야시키 (신체파 료슈)',{n:'아라야시키',fxv:'n_araya'}],['돌네시아의 붉은 창',{n:'돌네시아의 붉은 창',fxv:'n_lance'}],['달궈진 십자가 (주홍십자)',{n:'달궈진 십자가',fxv:'n_cross'}],['채혈침 (혈귀 카세티)',{n:'채혈침',fxv:'n_needle'}],['검은 침묵 · Furioso (9종 연타 + 세로 베기)',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bsF'}],['검은 침묵 · 무작위 1~9',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs0'}],['검은 침묵 · 1 느티나무 도끼',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs1'}],['검은 침묵 · 2 묵 장검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs2'}],['검은 침묵 · 3 뒤랑달',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs3'}],['검은 침묵 · 4 크리스탈 쌍검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs4'}],['검은 침묵 · 5 랑아 단검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs5'}],['검은 침묵 · 6 로직 샷건',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs6'}],['검은 침묵 · 7 알라스 랜스',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs7'}],['검은 침묵 · 8 휠스 대검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs8'}],['검은 침묵 · 9 올드보이 해머',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs9'}],['부리 (징벌 새 E.G.O)',{n:'부리',id:'ego_beak',fxv:'n_beak'}],['붉은 눈 (거미봉오리 E.G.O · 눈 대신 거미줄)',{n:'붉은 눈',id:'ego_redeyes',fxv:'n_redeye'}],['우주의 조각 (E.G.O)',{n:'우주의 조각',id:'ego_universe',fxv:'n_cosmos'}],['후회 (버려진 살인마 E.G.O)',{n:'후회',id:'ego_regret',fxv:'n_regret'}],['다 카포 · 침묵의 오케스트라',{n:'다 카포',fxv:'n_dacapo'}]];
+  const LABN=[['발톱 (하얀 발톱 · 바랄)',{n:'하얀 발톱',fxv:'n_claw'}],['조율자 · 봉인의 요정 (황금)',{n:'봉인의 요정',fxv:'n_fairy_g'}],['조율자 · 제나의 요정 (검은빛)',{n:'제나의 요정',fxv:'n_fairy_b'}],['붉은 안개 · 미미크리 프로토타입',{n:'미미크리 (프로토타입)',fxv:'n_mist'}],['보라눈물 · 참격 (한 번 크게 벰)',{n:'보랏빛 사복검',fxv:'n_vi_slash'}],['보라눈물 · 관통 (한 점 찌르기)',{n:'보랏빛 사복검',fxv:'n_vi_pierce'}],['보라눈물 · 타격 (뱀처럼 여러 갈래)',{n:'보랏빛 사복검',fxv:'n_vi_snake'}],['보라눈물 · 방어 (방벽)',{n:'보랏빛 사복검',fxv:'n_vi_guard'}],['레바테인 A · 봉인 (금색 사슬)',{n:'봉인된 레바테인',fxv:'n_lvA0'}],['레바테인 A · 1단계 (사슬이 끊김)',{n:'봉인된 레바테인',fxv:'n_lvA1'}],['레바테인 A · 2단계 (X자)',{n:'봉인된 레바테인',fxv:'n_lvA2'}],['레바테인 A · 완전 해방',{n:'봉인된 레바테인',fxv:'n_lvA3'}],['레바테인 A · 필살기 (즉결처형 · 검격 4회 + 발차기)',{n:'봉인된 레바테인',fxv:'n_lvAU'}],['레바테인 · 봉인 (선 위주)',{n:'레바테인',id:'laev_sealed',fxv:'n_lev0'}],['레바테인 · 1단계',{n:'레바테인',id:'laev_s1',fxv:'n_lev1'}],['레바테인 · 2단계',{n:'레바테인',id:'laev_s2',fxv:'n_lev2'}],['레바테인 · 해방 완료 (푸른 화염)',{n:'레바테인',id:'laev',fxv:'n_lev3'}],['공방 무기 · 흡수 0개 (금속 불꽃)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws0'}],['공방 무기 · 흡수 1~3개 (1개째 변화)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws1'}],['공방 무기 · 흡수 4~6개 (검기)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws2'}],['공방 무기 · 흡수 7~9개',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws3'}],['공방 무기 · 흡수 10개 (완전 변환)',{n:'작업대의 칼날',id:'ws_weapon',fxv:'n_ws4'}],['환도 (전용 · 룬)',{n:'환도',fxv:'n_rune'}],['서가의 책갈피 / 금서',{n:'서가의 책갈피',fxv:'n_book'}],['절대음감',{n:'절대음감',fxv:'n_pitch'}],['황혼',{n:'황혼',fxv:'n_twilight'}],['천퇴성도 (뇌횡 · 붉은 노란 검기)',{n:'천퇴성도',fxv:'n_geom1'}],['동부십검 (엄지 검술 · 같은 검기, 조금 작게)',{n:'동부십검',fxv:'n_geom2'}],['W사 무기 · 1등급 (가늘게)',{n:'차원 도 · 균열',fxv:'n_warp1'}],['W사 무기 · 2등급',{n:'차원 도 · 절단',fxv:'n_warp2'}],['W사 무기 · 3등급',{n:'차원 도 · 공간',fxv:'n_warp3'}],['W사 무기 · 4등급',{n:'차원 도 · 단절',fxv:'n_warp4'}],['W사 무기 · 5등급 (기존 크기)',{n:'차원 도 · 종단',fxv:'n_warp5'}],['검지 · 지령 집행도 (파란 꽃잎 5장)',{n:'지령 집행도',fxv:'n_finger'}],['중지 · 중지 사슬 (타격 + 보라 오라)',{n:'중지 사슬',fxv:'n_chain'}],['쌍수대도',{n:'쌍수대도',fxv:'n_ssang'}],['대부의 권총',{n:'대부의 권총',fxv:'n_gun'}],['쪽빛 노인의 작살 (이전 설계: 굵은 관통선 + 물보라)',{n:'쪽빛 노인의 작살',fxv:'n_harp'}],['궁니르 (노랑 · 연속 찌르기 · 룬)',{n:'궁니르',id:'gungnir',fxv:'n_gung2'}],['쪽빛 노인의 작살 (기존 궁니르 이펙트: 흰 빔 + 푸른 고리)',{n:'쪽빛 노인의 작살',fxv:'n_gung'}],['앙갚음의 칼 (중지의 큰누님)',{n:'앙갚음의 칼',fxv:'n_grudge'}],['왜곡된 지휘봉 (뒤틀린 얀)',{n:'왜곡된 지휘봉',fxv:'n_baton'}],['아라야시키 (신체파 료슈)',{n:'아라야시키',fxv:'n_araya'}],['돌네시아의 붉은 창',{n:'돌네시아의 붉은 창',fxv:'n_lance'}],['달궈진 십자가 (주홍십자)',{n:'달궈진 십자가',fxv:'n_cross'}],['채혈침 (혈귀 카세티)',{n:'채혈침',fxv:'n_needle'}],['검은 침묵 · Furioso (9종 연타 + 세로 베기)',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bsF'}],['검은 침묵 · 무작위 1~9',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs0'}],['검은 침묵 · 1 느티나무 도끼',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs1'}],['검은 침묵 · 2 묵 장검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs2'}],['검은 침묵 · 3 뒤랑달',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs3'}],['검은 침묵 · 4 크리스탈 쌍검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs4'}],['검은 침묵 · 5 랑아 단검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs5'}],['검은 침묵 · 6 로직 샷건',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs6'}],['검은 침묵 · 7 알라스 랜스',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs7'}],['검은 침묵 · 8 휠스 대검',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs8'}],['검은 침묵 · 9 올드보이 해머',{n:'검은 침묵의 장갑',id:'w_blacksilence',fxv:'n_bs9'}],['부리 (징벌 새 E.G.O)',{n:'부리',id:'ego_beak',fxv:'n_beak'}],['붉은 눈 (거미봉오리 E.G.O · 눈 대신 거미줄)',{n:'붉은 눈',id:'ego_redeyes',fxv:'n_redeye'}],['우주의 조각 (E.G.O)',{n:'우주의 조각',id:'ego_universe',fxv:'n_cosmos'}],['후회 (버려진 살인마 E.G.O)',{n:'후회',id:'ego_regret',fxv:'n_regret'}],['다 카포 · 침묵의 오케스트라',{n:'다 카포',fxv:'n_dacapo'}]];
   const LAB={att:'P',lv:'mid',kw:'',crit:false,big:false,hits:1,last:false,chips:false};
-  function labPlay(w){
-    const sv={C,HFX,MODE,SKIP,HFXM};HFX=LAB.lv;MODE='slow';SKIP=false;HFXM=LAB.last?'last':'each';
-    const def=LAB.att==='P'?'E':'P',n=LAB.hits;
+  /* 공통 공격 모션(1단계 시안, 시험장 전용): 공격자가 대상 방향으로 이동하고, 타격 순간에 멈췄다가 시작 위치로 돌아온다. 이동 거리는 두 상자 사이 거리에서 계산하고, 기울기는 공격 유형별 고정값이다(무작위 없음) */
+  const ATKMOT={slash:{k:.34,tilt:4},thrust:{k:.42,tilt:0},blunt:{k:.30,tilt:3}};
+  function atkMotion(side,type,dur){
+    const A=$('ent-'+side),B=$('ent-'+(side==='P'?'E':'P'));if(!A||!B||!A.animate)return;
+    const ra=A.getBoundingClientRect(),rb=B.getBoundingClientRect(),M=ATKMOT[type]||ATKMOT.slash,
+      dx=(rb.left+rb.width/2)-(ra.left+ra.width/2),dy=(rb.top+rb.height/2)-(ra.top+ra.height/2),sg=Math.sign(dx)||1,
+      tf=`translate(${(dx*M.k).toFixed(1)}px,${(dy*M.k*.15).toFixed(1)}px) rotate(${M.tilt*sg}deg)`;
+    A.animate([{transform:'translate(0,0) rotate(0deg)'},{transform:tf,offset:.3,easing:'ease-out'},{transform:tf,offset:.42},{transform:'translate(0,0) rotate(0deg)'}],{duration:dur,easing:'ease-in-out'})}
+  function labPlay(w,nOv,kwOv){
+    LAB.sv=LAB.sv||{C,HFX,MODE,SKIP,HFXM,FIX:HFXFIX};const pid=LAB.pid=(LAB.pid||0)+1,ult=!!(w&&w.cid==='lvA_u'),kw=kwOv!==undefined?kwOv:LAB.kw,mot=window.CITY_LAB_ONLY==='laevA'?(LAB.mot||'new'):'off',mty=w&&w.cid==='lvA_2'?'thrust':(w&&/^lvA_[4678]$/.test(w.cid||''))?'blunt':'slash',spd=LAB.spd||1,gap0=ult?150:230,gap=gap0/spd,cdl=Math.round(Math.min(gap0,330)*.3/spd);LAB.lp=[w,nOv,kwOv];HFXFIX=mot==='new'&&!!(w&&(w.cid||w.stg!=null||/lvA/.test(w.fxv||'')));HFX=LAB.lv;MODE='slow';SKIP=false;HFXM=(!ult&&LAB.last)?'last':'each';
+    const def=LAB.att==='P'?'E':'P',n=ult?5:(nOv||LAB.hits);
     C={id:'lab',P:{maxHp:100},E:{maxHp:100},ch:{gear:{weapon:LAB.att==='P'&&w&&w.n?{n:w.n,id:w.id||''}:null}}};
-    for(let i=0;i<n;i++)setTimeout(()=>{PREV[def]={};const snap={};snap[def]=LAB.kw?{[LAB.kw]:3}:{};
-      hitFx({def,att:LAB.att,snap,fxv:w&&w.fxv,note:(LAB.crit?'치명 ':'')+((w&&w.note)||''),dmg:LAB.big||LAB.crit?30:6,card:{hits:n},_g:{i,n}})},i*230);
-    setTimeout(()=>{C=sv.C;HFX=sv.HFX;MODE=sv.MODE;SKIP=sv.SKIP;HFXM=sv.HFXM},n*230+900);
+    const att=LAB.att;
+    const t0=performance.now(),LT=(f,ms)=>{const id=setTimeout(f,ms);(LAB.tm=LAB.tm||[]).push(id)};labTime(null);
+    for(let i=0;i<n;i++){
+      if(mot==='new')LT(()=>atkMotion(att,ult&&i===n-1?'blunt':mty,Math.min(gap0,330)/spd),i*gap);
+      else if(mot==='old'){LT(()=>{const a=$('ent-'+att);if(a){a.classList.remove('lunge-up','lunge-down');void a.offsetWidth;a.classList.add(att==='P'?'lunge-up':'lunge-down')}},i*gap)}
+      LT(()=>{PREV[def]={};const snap={};snap[def]=kw?{[kw]:3}:{};
+        hitFx({def,att,snap,fxv:w&&w.fxv,cid:w&&w.cid,stg:w&&w.stg,note:(LAB.crit?'치명 ':'')+((w&&w.note)||''),dmg:LAB.big||LAB.crit?30:6,card:{hits:n},_g:{i,n}});
+        labRate(spd);if(LAB.mark!==false)labMark(att,def,spd);labTime({i,n,ms:Math.round(performance.now()-t0),kind:ult?(i<n-1?'검격':'발차기 마무리'):mty==='thrust'?'찌르기(한 번에 5회)':mty==='blunt'?'타격(충격)':'베기',spd})},i*gap+(mot==='new'?cdl:0))}
+    if(LAB.rep)LT(()=>{if(LAB.rep&&LAB.lp)labPlay(...LAB.lp)},n*gap+1100/spd);
+    setTimeout(()=>{if(pid===LAB.pid)labRestore()},n*gap+900/spd+300);
   }
+  /* 시험장 도구: 속도(재생 배율) · 위치 표시 · 타이밍 기록 · 초기화 */
+  function labRestore(){const sv=LAB.sv;if(!sv)return;C=sv.C;HFX=sv.HFX;MODE=sv.MODE;SKIP=sv.SKIP;HFXM=sv.HFXM;HFXFIX=sv.FIX;LAB.sv=null}
+  function labRate(r){for(const id of ['ent-E','ent-P']){const el=$(id);if(el&&el.getAnimations)el.getAnimations({subtree:true}).forEach(a=>{try{a.playbackRate=r}catch(e){}})}}
+  function labMark(att,def,spd){const A=$('ent-'+att),B=$('ent-'+def);if(!A||!B)return;const a=A.getBoundingClientRect(),b=B.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2,bx=b.left+b.width/2,by=b.top+b.height/2;
+    let m=document.getElementById('labmark');if(!m){m=document.createElement('div');m.id='labmark';m.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:60';document.body.appendChild(m)}
+    m.innerHTML=`<svg width="100%" height="100%" style="position:absolute;inset:0"><line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#7cffb0" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="${ax}" cy="${ay}" r="6" fill="#7cffb0"/><circle cx="${bx}" cy="${by}" r="7" fill="none" stroke="#ff4d5e" stroke-width="2"/><circle cx="${bx}" cy="${by}" r="2" fill="#ff4d5e"/></svg><span style="position:absolute;left:${ax-18}px;top:${ay+8}px;font-size:11px;color:#7cffb0">시작</span><span style="position:absolute;left:${bx-18}px;top:${by+10}px;font-size:11px;color:#ff4d5e">타격점</span>`;
+    clearTimeout(labMark._t);labMark._t=setTimeout(()=>{if(m)m.innerHTML=''},900/spd)}
+  function labTime(r){const el=document.getElementById('labtime');if(!el)return;if(!r){el.dataset.rows='';el.innerHTML='타격 타이밍(실측)이 여기에 기록됩니다.';return}
+    el.dataset.rows=(el.dataset.rows||'')+`<div>${r.i+1}/${r.n}타 · ${r.kind} · 재생 후 ${r.ms}ms</div>`;el.innerHTML=`<b>방향</b> ${LAB.att==='P'?'나(오른쪽) → 적(왼쪽)':'적(왼쪽) → 나(오른쪽)'} · 속도 ×${r.spd}${el.dataset.rows}`}
+  function labReset(){(LAB.tm||[]).forEach(clearTimeout);LAB.tm=[];LAB.rep=false;LAB.pid=(LAB.pid||0)+1;labRestore();for(const id of ['ent-E','ent-P']){const el=$(id);if(el){el.getAnimations&&el.getAnimations({subtree:true}).forEach(a=>a.cancel());const f=el.querySelector('.hfx');if(f)f.innerHTML=''}}const m=document.getElementById('labmark');if(m)m.innerHTML='';labTime(null)}
+  const LVA_MUL=new Set(['lvA_1','lvA_2','lvA_3','lvA_4','lvA_6','lvA_7','lvA_8','lvA_u']),LVA_IDS=['lvA_1','lvA_2','lvA_3','lvA_4','lvA_5','lvA_6','lvA_7','lvA_8','lvA_9','lvA_u'];
+  const LAEVA0=()=>LABN.map((x,i)=>[x[1],i]).filter((_,i)=>/^레바테인 A/.test(LABN[i][0]));
   function labDraw(){
     const EXP=window.CITY_EXPIRES;
     if(EXP&&Date.now()>EXP){app.innerHTML='<div class="stack" style="gap:10px;padding:40px 20px;text-align:center"><b class="serif" style="font-size:1.3em">시험 기간이 끝났습니다</b><span class="small dim">이 타격 모션 시험실은 정해진 시간까지만 열려 있습니다.</span></div>';return}
     if(EXP&&!app._labTimer){app._labTimer=setInterval(()=>{if(Date.now()>EXP){clearInterval(app._labTimer);labDraw()}},15000)}
+    const ONLY=window.CITY_LAB_ONLY==='laevA',ALL=!!window.CITY_LAB_ALL,LAEVA=LABN.map((x,i)=>[x,i]).filter(([x])=>/^레바테인 A/.test(x[0]));
     const chip=(on,a,t)=>`<button class="btn quiet" style="width:auto;flex:none;padding:6px 12px${on?';background:var(--gold);color:#111;border-color:var(--gold);font-weight:700':''}" data-lab="${a}">${t}</button>`;
-    const box=(side,nm,col)=>`<div class="panel stack ent" id="ent-${side}" style="min-height:110px;background:color-mix(in srgb,${col} 9%,var(--panel));border-color:color-mix(in srgb,${col} 45%,var(--line))"><div class="row between"><b class="serif">${nm}</b><span class="mono small dim">HP 100/100</span></div><div class="small dim">타격 효과는 이 상자 가운데에 나옵니다</div>${LAB.chips?'<div class="chips" id="chips-'+side+'">'+['출혈 3','화상 2','파열 5','충전 4','호흡 3','침잠 1'].map(t=>'<span class="chip">'+t+'</span>').join('')+'</div>':''}</div>`;
-    app.innerHTML=`<div class="stack" style="gap:10px;padding:14px;max-width:760px;margin:0 auto"><div class="eyebrow">타격 모션 시험실 · 게임에 들어 있는 실제 코드로 그립니다${window.CITY_EXPIRES?' · '+new Date(window.CITY_EXPIRES).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'})+'까지':''}</div>
-      <div class="row" style="gap:8px;align-items:stretch;position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">${box('E','적','#c25050')}${box('P','나','#5a8ac2')}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">공격자</span>${chip(LAB.att==='P','att:P','나 → 적')}${chip(LAB.att==='E','att:E','적 → 나')}</div>
+    const box=(side,nm,col)=>`<div class="panel stack ent${ONLY?' compact':''}" id="ent-${side}" style="min-height:${LAB.tall?260:ONLY?183:110}px;background:color-mix(in srgb,${col} 9%,var(--panel));border-color:color-mix(in srgb,${col} 45%,var(--line))"><div class="row between"><b class="serif">${nm}</b><span class="mono small dim">HP 100/100</span></div><div class="small dim">${ONLY?(side==='E'?'적 (왼쪽)':'나 (오른쪽)')+' · 이펙트가 나오는 곳':'타격 효과는 이 상자 가운데에 나옵니다'}</div>${LAB.chips?'<div class="chips" id="chips-'+side+'">'+['출혈 3','화상 2','파열 5','충전 4','호흡 3','침잠 1'].map(t=>'<span class="chip">'+t+'</span>').join('')+'</div>':''}</div>`;
+    app.innerHTML=`<div class="stack" style="gap:10px;padding:14px;max-width:760px;margin:0 auto"><div class="eyebrow">${ALL?'히든 무기 · 히든 직업 이펙트 시험장 · 레바테인 A 스킬 + 전체 시안':ONLY?'레바테인 A 전용 이펙트 시험장 · 봉인된 레바테인(길 A)':'타격 모션 시험실'} · 게임에 들어 있는 실제 코드로 그립니다${window.CITY_EXPIRES?' · '+new Date(window.CITY_EXPIRES).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'})+'까지':''}</div>
+      <div class="${ONLY?'duo':'row'}" style="gap:8px;${ONLY?'':'align-items:stretch;'}position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)">${box('E','적','#c25050')}${box('P','나','#5a8ac2')}</div>
+      ${ONLY?`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">재생 속도</span>${[.25,.5,1,1.5].map(v=>chip((LAB.spd||1)===v,'spd:'+v,'×'+v)).join('')}${chip(!!LAB.rep,'rep','반복 재생')}${chip(LAB.mark!==false,'mark','시작·타격점 표시')}${chip(LAB.spr!==false,'spr','GPT 리소스(PNG) 사용')}<button class="btn quiet" style="width:auto;flex:none;padding:6px 12px" data-lab="reset">이펙트 초기화</button></div><div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">공격 모션</span>${chip((LAB.mot||'new')==='new','mot:new','새 방식(대상 방향)')}${chip(LAB.mot==='old','mot:old','기존(위아래)')}${chip(LAB.mot==='off','mot:off','없음')}</div>`:''}<div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">공격자</span>${chip(LAB.att==='P','att:P','나 → 적')}${chip(LAB.att==='E','att:E','적 → 나')}</div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">강도</span>${chip(LAB.lv==='low','lv:low','가볍게')}${chip(LAB.lv==='mid','lv:mid','보통')}${chip(LAB.lv==='high','lv:high','강하게')}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">키워드 색</span>${chip(!LAB.kw,'kw:','없음')}${chip(LAB.kw==='bleed','kw:bleed','출혈')}${chip(LAB.kw==='burn','kw:burn','화상')}${chip(LAB.kw==='rupture','kw:rupture','파열')}</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">옵션</span>${chip(LAB.crit,'crit','치명타')}${chip(LAB.big,'big','큰 피해')}${[1,2,3,4].map(k=>chip(LAB.hits===k,'hits:'+k,k+'연타')).join('')}${chip(LAB.last,'last','마지막만 크게')}${chip(LAB.chips,'chips','디버프 칩 많음(상자가 커짐)')}</div>
-      <div class="small dim">무기를 누르면 그 무기로 때리는 모션이 나옵니다. 연타는 한 번에 여러 번 이어서 나옵니다.</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${LABW.map(([t],i)=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px" data-w="w${i}">${t}</button>`).join('')}</div>
-      <div class="small" style="color:var(--gold)">신규 설계안 (히든 무기 전용 시안 · 80 · 170 · 280ms 기획대로)</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${LABN.map(([t],i)=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px;border-color:var(--gold)" data-w="n${i}">${t}</button>`).join('')}</div>
-      <div class="small dim">전용 모션이 있는 무기</div>
-      <div class="row" style="gap:6px;flex-wrap:wrap">${LABS.map(([t],i)=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px" data-w="s${i}">${t}</button>`).join('')}</div></div>`;
+      ${ONLY?'':`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">키워드 색</span>${chip(!LAB.kw,'kw:','없음')}${chip(LAB.kw==='bleed','kw:bleed','출혈')}${chip(LAB.kw==='burn','kw:burn','화상')}${chip(LAB.kw==='rupture','kw:rupture','파열')}</div>`}
+      <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">옵션</span>${chip(LAB.crit,'crit','치명타')}${chip(LAB.big,'big','큰 피해')}${(ONLY?[1,2,3,4,5]:[1,2,3,4]).map(k=>chip(LAB.hits===k,'hits:'+k,k+'연타')).join('')}${ONLY?chip(LAB.tall,'tall','상자 크게'):''}${chip(LAB.last,'last','마지막만 크게')}${chip(LAB.chips,'chips','디버프 칩 많음(상자가 커짐)')}</div>
+      <div class="small dim">${ONLY?'실제 전투와 같은 배치(적 왼쪽 · 나 오른쪽, 같은 상자 크기)입니다. 「공격자」를 바꿔 나 → 적(오른쪽에서 왼쪽)과 적 → 나(왼쪽에서 오른쪽) 방향을 모두 볼 수 있습니다. 단계 버튼을 누르면 그 단계의 공격 이펙트가 나옵니다. 필살기는 항상 5타(검격 4회 + 발차기 마무리)로 고정이라, 아래 1~5연타·마지막만 크게 옵션은 필살기에는 적용되지 않고 일반 단계에만 적용됩니다. 색과 모양은 이 출생 전용이라 키워드 색의 영향을 받지 않습니다.':'무기를 누르면 그 무기로 때리는 모션이 나옵니다. 연타는 한 번에 여러 번 이어서 나옵니다.'}</div>
+      ${ONLY?`<div class="small" style="color:var(--gold)">① 해방 단계를 고르고 ② 스킬을 누르면 바로 이펙트가 나옵니다</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><span class="small dim">해방 단계</span>${['봉인','1단계','2단계','완전 해방'].map((t,i)=>chip((LAB.stage||0)===i,'stage:'+i,t)).join('')}</div>
+        <div id="labtime" class="small panel mono" style="min-height:34px;padding:8px 10px">타격 타이밍(실측)이 여기에 기록됩니다.</div>
+        <div id="labinfo" class="small panel" style="min-height:44px;padding:8px 10px">스킬 버튼을 누르면 설명이 여기에 나옵니다.</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">${LVA_IDS.map(id=>{const c=D.cards[id];return `<button class="btn" style="width:auto;flex:none;padding:8px 12px${id==='lvA_u'?';border-color:var(--gold)':''}" data-sk="${id}"><b>${c.n}</b> <span class="dim small">${c.c}코${c.hits>1?' · '+c.hits+'연타':''}${c.t==='def'?' · 수비':c.t==='buff'?' · 버프':''}</span></button>`}).join('')}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn primary" style="width:auto;flex:none;padding:8px 14px" data-lab="seq">단계 연출 순서대로 재생</button></div>`:''}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${ONLY&&!ALL?'':LABW.map(([t],i)=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px" data-w="w${i}">${t}</button>`).join('')}</div>
+      <div class="small" style="color:var(--gold)">${ALL?'히든 무기 · 히든 직업 시안 (위 레바테인 A 스킬 외 전부)':ONLY?'봉인된 레바테인 · 단계별 이펙트':'신규 설계안 (히든 무기 전용 시안 · 80 · 170 · 280ms 기획대로)'}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${(ONLY&&!ALL?LAEVA:LABN.map((x,i)=>[x,i]).filter(([x])=>!(ALL&&/^레바테인 A/.test(x[0])))).map(([[t],i])=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px;border-color:var(--gold)" data-w="n${i}">${t}</button>`).join('')}</div>
+      ${ONLY&&!ALL?'':'<div class="small dim">전용 모션이 있는 무기</div>'}
+      <div class="row" style="gap:6px;flex-wrap:wrap">${ONLY&&!ALL?'':LABS.map(([t],i)=>`<button class="btn" style="width:auto;flex:none;padding:8px 14px" data-w="s${i}">${t}</button>`).join('')}</div></div>`;
     if(!app._lab){app._lab=true;app.addEventListener('click',ev=>{
+      const sk=ev.target.closest('[data-sk]');if(sk){const id=sk.dataset.sk,c=D.cards[id],st=LAB.stage||0,mul=[1,1.25,1.5,2][st],hb=[0,3,5,8][st],NM=['봉인','1단계','2단계','완전 해방'][st];
+        if(c.t==='atk')labPlay({n:'봉인된 레바테인',cid:LVA_FX[id]?id:'',stg:st,fxv:LVA_FX[id]?'':'n_lvA'+st},c.hits||1,'');else labPlay(null,1,(c.kw&&c.kw[0]&&c.kw[0][0])||'burn');
+        const inf=document.getElementById('labinfo');if(inf)inf.innerHTML=`<b>${c.n}</b> · 코스트 ${c.c} · ${c.d||''}${LVA_MUL.has(id)?`<br><span class="dim">${NM} 단계: 피해 ×${mul} · 명중 +${hb}</span>`:''}${id==='lvA_u'?'<br><span class="dim">필살기는 항상 5타(검격 4회 + 발차기 마무리)입니다.</span>':''}`;return}
       const b=ev.target.closest('[data-w]');if(b){const k=b.dataset.w;labPlay(k[0]==='w'?LABW[+k.slice(1)][1]:k[0]==='n'?LABN[+k.slice(1)][1]:LABS[+k.slice(1)][1]);return}
       const c=ev.target.closest('[data-lab]');if(!c)return;const [a,v]=c.dataset.lab.split(':');
-      if(a==='att')LAB.att=v;else if(a==='lv')LAB.lv=v;else if(a==='kw')LAB.kw=v;else if(a==='hits')LAB.hits=+v;else if(a==='crit')LAB.crit=!LAB.crit;else if(a==='big')LAB.big=!LAB.big;else if(a==='last')LAB.last=!LAB.last;else if(a==='chips')LAB.chips=!LAB.chips;
+      if(a==='att')LAB.att=v;else if(a==='lv')LAB.lv=v;else if(a==='kw')LAB.kw=v;else if(a==='hits')LAB.hits=+v;else if(a==='crit')LAB.crit=!LAB.crit;else if(a==='big')LAB.big=!LAB.big;else if(a==='last')LAB.last=!LAB.last;else if(a==='chips')LAB.chips=!LAB.chips;else if(a==='tall')LAB.tall=!LAB.tall;else if(a==='stage')LAB.stage=+v;else if(a==='mot')LAB.mot=v;else if(a==='spd')LAB.spd=+v;else if(a==='mark')LAB.mark=LAB.mark===false;else if(a==='spr')LAB.spr=LAB.spr===false;else if(a==='rep'){LAB.rep=!LAB.rep;if(LAB.rep&&LAB.lp)labPlay(...LAB.lp)}else if(a==='reset'){labReset()}else if(a==='seq'){LAEVA0().forEach(([x],k)=>setTimeout(()=>labPlay(x),k<4?k*1500:6000));return}
       labDraw()})}
   }
   /* 의수 의뢰 체험(--augdemo 빌드): 특색을 얻은 지 한 해 뒤에 오는 "커스텀 공방제 의수 의뢰"를 게임 없이 미리 만져 본다 */
@@ -3091,7 +3255,7 @@ const V1120SEC=[['🆕 카드',[
   }
   function render(){
     /* 시지프 백화점 안에서는 고른 스킨과 상관없이 백화점 테마로 바꾼다(소속이 정해지면 그 색) */
-    {const dsx=document.documentElement.dataset,ins=!!(G&&G.ch&&G.ch.sis&&CFG.sis.on&&!['title','end','sisshare','records','chron','chronview','shared'].includes(UI.screen));if(ins)dsx.sis=G.ch.sis.fac||'in';else delete dsx.sis;{const SW=window.CITY_SIS||{},f=ins?(G.ch.sis.fac||''):'',st=document.documentElement.style,a=SW['sis_bg_pc_'+f],b=SW['sis_bg_m_'+f];a?st.setProperty('--sisbg-pc','url('+a+')'):st.removeProperty('--sisbg-pc');b?st.setProperty('--sisbg-m','url('+b+')'):st.removeProperty('--sisbg-m');const t=SW['sis_tile_'+f];t?st.setProperty('--sistile','url('+t+')'):st.removeProperty('--sistile')}}
+    {const dsx=document.documentElement.dataset,ins=!!(G&&G.ch&&G.ch.sis&&CFG.sis.on&&!['title','end','sisshare','records','chron','chronview','shared'].includes(UI.screen));if(ins)dsx.sis=G.ch.sis.fac||'in';else delete dsx.sis;{const bt=!!(G&&G.ch&&G.ch.beta&&!['title','records','chron','chronview','shared'].includes(UI.screen));if(bt)dsx.beta='1';else delete dsx.beta}{const SW=window.CITY_SIS||{},f=ins?(G.ch.sis.fac||''):'',st=document.documentElement.style,a=SW['sis_bg_pc_'+f],b=SW['sis_bg_m_'+f];a?st.setProperty('--sisbg-pc','url('+a+')'):st.removeProperty('--sisbg-pc');b?st.setProperty('--sisbg-m','url('+b+')'):st.removeProperty('--sisbg-m');const t=SW['sis_tile_'+f];t?st.setProperty('--sistile','url('+t+')'):st.removeProperty('--sistile')}}
     if(window.CITY_LAB){labDraw();return}
     if(window.CITY_AUGDEMO){augDemoDraw();return}
     const s=UI.screen;
@@ -3101,7 +3265,7 @@ const V1120SEC=[['🆕 카드',[
     BGM.setBossTrack&&BGM.setBossTrack(C&&D.enemies[C.id]&&D.enemies[C.id].bgm==='ruen'&&typeof window!=='undefined'&&window.CITY_BGM&&window.CITY_BGM.ruen?'ruen':'boss');   // 전용 곡이 실려 있을 때만 쓴다
     BGM.setScene(s==='combat'?(C&&D.enemies[C.id]&&D.enemies[C.id].hidden?'boss':'fight'):'calm');
     try{BGM.setSis(sisTrack(s))}catch(e){}
-    const h={shared:vShared,records:vRecords,chron:vChron,chronview:vChronView,shopask:vShopAsk,symlab:vSymLab,title:vTitle,birth:vBirth,event:vEvent,ledger:vLedger,result:vResult,level:vLevel,combat:vCombat,sisshare:vSisShare,end:vEnd,sim:vSim,shop:vShop}[s]();
+    const h={shared:vShared,records:vRecords,chron:vChron,chronview:vChronView,shopask:vShopAsk,symlab:vSymLab,laevlab:vLaevLab,title:vTitle,birth:vBirth,event:vEvent,ledger:vLedger,result:vResult,level:vLevel,combat:vCombat,sisshare:vSisShare,end:vEnd,sim:vSim,shop:vShop}[s]();
     const tab=`<span class="skin-tab">${SKIN_TAB[SKIN]}</span>`;
     /* 가방·받기 화면은 위에 덮는다. 받기(새 장비·카드)가 남아 있으면 그게 먼저다 */
     const ok=G&&G.ch&&['result','event','shop','shopask','level'].includes(s)&&!UI.animing;
@@ -3159,7 +3323,7 @@ const V1120SEC=[['🆕 카드',[
     /* 100살 히든 엔딩은 한 번 본 뒤로는 다시 뜨지 않는다 (이미 본 기록이 있으면 그냥 이어서 간다) */
     if(st.type==='end'&&st.sisShare){store.del(SAVE);UI.screen='sisshare';render();return}
     if(st.type==='end'&&st.old&&loadRec().endings.includes('old')){nextYear();return}
-    if(st.type==='end'){UI.confirmNew=null;UI.outEnd=st.out||null;UI.outerEnd=false;UI.endWin=st.win;UI.trueEnd=!!st.trueEnd;UI.crowEnd=st.crow||null;UI.oldEnd=!!st.old;UI.overflowEnd=!!st.overflow;UI.rbEnd=!!st.rb;UI.hwEnd=st.hw||null;UI.death=st.cause?{year:G.year,foe:st.cause==='sunk'?'침몰':st.cause==='mind'?'정신 붕괴':'뒤틀림',cause:st.cause}:null;recordEnd();UI.screen='end';render();return}
+    if(st.type==='end'){UI.confirmNew=null;UI.outEnd=st.out||null;UI.outerEnd=false;UI.endWin=st.win;UI.trueEnd=!!st.trueEnd;UI.crowEnd=st.crow||null;UI.oldEnd=!!st.old;UI.overflowEnd=!!st.overflow;UI.rbEnd=!!st.rb;UI.hwEnd=st.hw||null;UI.death=st.cause?{year:G.year,foe:st.cause==='sunk'?'침몰':st.cause==='mind'?'정신 붕괴':st.cause==='letgo'?'정신을 놓아줌':'뒤틀림',cause:st.cause}:null;recordEnd();UI.screen='end';render();return}
     UI.omen=null;UI.showIncome=G.year>1;
     if(st.type==='omen')UI.omen=st;
     else if(st.type==='fight'){UI.fight=st.enemy;UI.enc=st.enc}else{UI.ev=st.ev;noteHint(st.ev)}
@@ -3247,8 +3411,12 @@ const V1120SEC=[['🆕 카드',[
       if(cl&&!cc.easy){const got=[];for(const id of symOfChar(cc)){const x=SYMS.find(q=>q.id===id);if(x&&!((loadRec().symbols)||[]).includes(id)){grantSymbol(id);got.push(x.n)}}
         if(got.length)UI.symNew=got.join(' · ')}}
     const r=loadRec(),c=G.ch,w=UI.endWin,dt=UI.death,lived=Math.min(REC_MAXYR,w?G.year:Math.max(0,G.year-1));
-    const fe=blankEnd(c,w),k=(fe&&fe!=='wed')?fe:w&&UI.overflowEnd?'overflow':(w&&c.distForm?'distwin':w&&UI.outEnd?'out_'+UI.outEnd:w&&UI.outerEnd?'outer':w&&UI.oldEnd?'old':w&&UI.trueEnd?'true':w?'win':dt&&dt.hunt&&c.distForm?'lovekill':dt&&(dt.cause==='distort'||c.distForm)?'distort':dt&&dt.cause==='mind'?'mind':dt&&dt.id==='hongru'?'hwlose':'death');
-    if(w&&UI.overflowEnd){const wp=c.gear&&c.gear.weapon;const gst={name:c.name||T.you,lv:c.lv,aff:affName(c)||'',wpn:(wp&&wp.n)||'',wx:(wp&&wp.wx)?JSON.parse(JSON.stringify(wp.wx)):null,deck:(c.deck||[]).filter(id=>D.cards[id]&&['atk','def','buff'].includes(D.cards[id].t)).slice(0,12),atk:c.stats.atk,eva:c.stats.eva,spd:c.stats.spd,hp:c.stats.maxHp};r.ghosts=[gst,...(Array.isArray(r.ghosts)?r.ghosts:(r.ghost?[r.ghost]:[]))].slice(0,3);r.ghost=gst}
+    const fe=blankEnd(c,w),k=(fe&&fe!=='wed')?fe:w&&UI.overflowEnd?'overflow':(w&&c.distForm?'distwin':w&&UI.outEnd?'out_'+UI.outEnd:w&&UI.outerEnd?'outer':w&&UI.oldEnd?'old':w&&UI.trueEnd?'true':w?'win':dt&&dt.hunt&&c.distForm?'lovekill':dt&&(dt.cause==='distort'||c.distForm)?'distort':dt&&dt.cause==='mind'?'mind':dt&&dt.cause==='letgo'?'letgo':dt&&dt.id==='hongru'?'hwlose':'death');
+    if(w&&UI.overflowEnd){const wp=c.gear&&c.gear.weapon;const gst={name:c.name||T.you,lv:c.lv,aff:affName(c)||'',wpn:(wp&&wp.n)||'',wx:(wp&&wp.wx)?JSON.parse(JSON.stringify(wp.wx)):null,deck:(c.deck||[]).filter(id=>D.cards[id]&&['atk','def','buff'].includes(D.cards[id].t)).slice(0,12),atk:c.stats.atk,eva:c.stats.eva,spd:c.stats.spd,hp:c.stats.maxHp,key:(c.ghostKey=c.ghostKey||('g'+Date.now().toString(36)))};r.ghosts=[gst,...(Array.isArray(r.ghosts)?r.ghosts:(r.ghost?[r.ghost]:[]))].slice(0,3);r.ghost=gst}
+    /* 무한 모드-베타가 끝나면(죽음 · 정신을 놓아줌) 이 캐릭터의 떠도는 불순물 기록을 마지막 모습으로 갱신한다 */
+    if(c.beta&&c.ghostKey&&Array.isArray(r.ghosts)){const g=r.ghosts.find(x=>x&&x.key===c.ghostKey);if(g){g.betaN=c.betaN||0;g.letgo=!!(dt&&dt.cause==='letgo');g.atk=c.stats.atk;g.hp=c.stats.maxHp}}
+    /* 이 판에서 쓰러뜨린 옛 캐릭터 불순물: 다음에 나올 때 그만큼 강해진다 */
+    if(c.ghostBeats&&Array.isArray(r.ghosts)){for(const g of r.ghosts){const k_=g&&(g.key||g.name);if(k_&&c.ghostBeats[k_])g.beat=(g.beat||0)+c.ghostBeats[k_]}c.ghostBeats={}}
     if(!r.endings.includes(k))r.endings.push(k);if(fe==='wed'&&!r.endings.includes('wed'))r.endings.push('wed');r.runs++;if(w&&c.hard)r.hardClear=(r.hardClear||0)+1;if(w&&c.hard&&c.sisDone&&!c.infinite)r.sisHardClear=(r.sisHardClear||0)+1;if(w&&c.easy)r.easyClear=(r.easyClear||0)+1;
     const S=r.st=r.st||{n:0,sum:0,min:null,max:0,ends:{},aff:{},ori:{},inn:{}},bump=(m,n)=>{if(n)m[n]=(m[n]||0)+1};
     S.n++;S.sum+=lived;S.min=S.min==null?lived:Math.min(S.min,lived);S.max=Math.max(S.max,lived);if(!UI.overflowEnd)bump(S.ends,k);bump(S.aff,affName(c)||(c.licensed?T.licensed:''));bump(S.ori,c.o&&c.o.n);
@@ -3257,6 +3425,7 @@ const V1120SEC=[['🆕 카드',[
       UI.dailyCmp={day:c.daily,prev:e0.best,last:e0.last||null,n:e0.n+1,cur};
       e0.n++;e0.last=cur;if(!e0.best||sc(cur)>sc(e0.best))e0.best=cur;dd[c.daily]=e0;
       const ks=Object.keys(dd).sort();while(ks.length>40)delete dd[ks.shift()];store.set(DAILYK,JSON.stringify(dd))}else UI.dailyCmp=null;
+    if(c.beta)r.best.beta=Math.max(r.best.beta||0,c.betaN||0);
     r.best.years=Math.max(r.best.years,lived);r.best.lv=Math.max(r.best.lv,c.lv);if(G.endless)r.best.grade=Math.max(r.best.grade,E.gradeAt(G.year));
     if(dt&&dt.id==='godmother'){r.titles=r.titles||{};r.titles['정해진 운명']=(r.titles['정해진 운명']||0)+1}
     store.set(REC,JSON.stringify(r));if(!w||UI.overflowEnd||/^fam/.test(UI.outEnd||''))store.del(SAVE);
@@ -3429,6 +3598,11 @@ const V1120SEC=[['🆕 카드',[
       if(k==='move'){c.licensed=true;c.rank=5;c.aff={type:'office',name:'쐐기 사무소'};c.affLog=['쐐기 사무소'];UI.ev=LABMOVE;UI.fight=null;UI.omen=null;UI.screen='event';render()}},
     symrec(i){const r=loadRec();r.symbols=i==='all'?SYMS.map(x=>x.id):i==='some'?['thumb','middle']:[];store.set(REC,JSON.stringify(r));render()},
     symback(){UI.symlab=false;UI.screen='title';render()},
+    laevlab(){if(!G){store.del(SAVE);UI.confirmNew=null;ACT.start();ACT.live()}UI.symlab=true;UI.screen='laevlab';render()},
+    laevfight(i){const k=+i,ch=G.ch,S=CFG.laev.stages;ch.laevA=true;ch.laevN=[0,S[0].at,S[1].at,S[2].at][k];
+      const g=k===0?Object.assign({slot:'weapon',grade:5},D.relics.laev.gear):E.laevGear(S[k-1]);if(k===3)Object.assign(g,{id:'laev',grade:5},D.relics.laev.open);ch.gear=ch.gear||{};ch.gear.weapon=g;
+      ch.deck=['lvA_1','lvA_2','lvA_3','lvA_4','lvA_5','lvA_6','lvA_7','lvA_8','lvA_8','lvA_8','lvA_9','lvA_1','lvA_2','lvA_5'];ch.stats.maxHp=Math.max(ch.stats.maxHp||0,200);ch.hp=ch.stats.maxHp;
+      startCombat('lamp');C.P.hp=C.P.maxHp=1000000;C.E.hp=C.E.maxHp=100000000;render()},
     realunlock(i){try{localStorage.setItem('cityYearRealUnlock',i==='1'?'1':'0')}catch(e){}render()},
     invpick(i){UI.inv=UI.inv||{};UI.inv.deco=i;render()},
     symgain(i){UI.symGain=i||null;render()},
@@ -3438,7 +3612,8 @@ const V1120SEC=[['🆕 카드',[
     deco(i){const [k,id]=String(i).split(':');if(k==='pv'){const c=decoGet();c.pv=id==='none'?null:+id;store.set(DECOK,JSON.stringify(c));render();return}const o=(k==='mark'?marks():FRAMES).find(x=>x.id===id);if(!o||!decoOk(o))return;const cur=decoGet();cur[k]=id;store.set(DECOK,JSON.stringify(cur));render()},
     skin(i){SKIN=i;BGM.setMood(i);store.set('cityYearSkin',i);document.documentElement.dataset.skin=i;render()},
     endless(){G.endless=true;UI.shareText=UI.shareMsg=UI.imgUrl=null;flow()},
-    outerend(){if(!G||!G.infinite)return;UI.outEnd=null;if(typeof confirm==='function'&&!confirm(trAny('외곽에서 이야기를 끝낼까? 이 판은 여기까지가 기록이 된다.')))return;UI.outerEnd=true;UI.endWin=true;UI.trueEnd=true;UI.oldEnd=false;UI.death=null;recordEnd();UI.screen='end';render()},
+    outerend(){if(!G||!G.infinite)return;UI.outEnd=null;if(!UI.outArm){UI.outArm=true;render();return}UI.outArm=false;UI.outerEnd=true;UI.endWin=true;UI.trueEnd=true;UI.oldEnd=false;UI.death=null;recordEnd();UI.screen='end';render()},
+    betago(){if(!G||!G.ch||G.ch.beta)return;E.betaStart(G);UI.overflowEnd=false;UI.endWin=false;UI.death=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;nextYear()},
     oldgo(){UI.oldEnd=false;UI.outEnd=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;nextYear()},
     infinite(){G.infinite=true;G.endless=true;G.ch.infinite=true;G.ch.infImp=1;UI.shareText=UI.shareMsg=UI.imgUrl=null;flow()},
     async saveimg(){await saveShot(()=>shotEnd()||endCard())},
@@ -3486,6 +3661,8 @@ const V1120SEC=[['🆕 카드',[
     chdel(v){const [tab,id]=String(v).split(':');if(UI.delAsk!==v){UI.delAsk=v;render();return}UI.delAsk=null;
       const o=loadChron();o[tab]=(o[tab]||[]).filter(x=>x.id!==id);saveChron(o);UI.chTab=tab;UI.screen='chron';render()},
     records(){UI.screen='records';render()},
+    /* 테섭 전용: 히든 태생 해보기 (오늘의 시드 자리) · 레바테인 출생(70)으로 바로 시작한다 */
+    hiddentry(){if(loadSave()&&UI.confirmNew!=='hiddentry'){UI.confirmNew='hiddentry';render();return}store.del(SAVE);UI.confirmNew=null;if(expired()){UI.screen='title';render();return}UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.daily=null;UI.forceO=70;born(newSeed(),'');UI.forceO=null;UI.endText=null;UI.screen='birth';render()},
     daily(){if(loadSave()&&UI.confirmNew!=='daily'){UI.confirmNew='daily';render();return}store.del(SAVE);UI.confirmNew=null;if(expired()){UI.screen='title';render();return}UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.daily=todayKey();born(dailySeed(UI.daily),'',true);UI.endText=null;UI.screen='birth';render()},
     blank(){if(!BC||BC.blank||UI.job)return;const nm=BC.name,sd=BC.seed;BC=E.newChar(null,null,{r:BC.r,kid:BC.kid});BC.seed=sd;BC.name=nm;BC.fresh=false;UI.relic=null;BC.fateChoices=E.blankFate();render()},
     sisbirth(k){if(!SISTEST||!BC)return;if(k==='skip'){UI.sisSkip=!UI.sisSkip;render();return}const nm=BC.name,sd=BC.seed;E.reseed(sd);let c;for(let i=0;i<20000;i++){c=E.newChar();if(c.o&&c.o.n==='둥지 노동자')break}c.seed=sd;c.name=nm;BC=c;BC.fresh=false;UI.relic=null;render()},
@@ -3601,7 +3778,8 @@ const V1120SEC=[['🆕 카드',[
       const m=UI.omen.omen;UI.omen=null;UI.fight=st.enemy;UI.enc=st.enc;UI.avoidText=st.avoided?m.awayT:null;render();
     },
     choose(i){
-      {const c_=UI.ev&&UI.ev.pact==='c'&&UI.ev.c&&UI.ev.c[+i];if(c_&&c_.pc&&typeof confirm==='function'&&!confirm(trAny(`제약 「${c_.l}」을 영구히 받는다. 고를까?`)))return}
+      /* 확인은 브라우저 confirm 대신 두 번 누르기로 한다(아티팩트 창에서는 confirm이 막혀 늘 거절로 돌아온다) */
+      {const c_=UI.ev&&UI.ev.pact==='c'&&UI.ev.c&&UI.ev.c[+i];if(c_&&c_.pc){if(UI.pactArm!==+i){UI.pactArm=+i;render();return}UI.pactArm=null}}
       G.ch.rollFx=null;   /* 지난 판정(저장돼 남은 것)이 엉뚱한 사건 결과 때 다시 재생되지 않게, 이번 선택에서 새로 생긴 것만 남긴다 */
       const ev0=UI.ev,r=E.choose(G,UI.ev,+i);syncTitles();
       /* 가족을 영생에 묶는 선택을 한 순간 그 엔딩 업적을 기록한다(실제 엔딩은 이어서 1000살에 난다) */
@@ -3661,7 +3839,7 @@ const V1120SEC=[['🆕 카드',[
   function newSeed(){try{return crypto.getRandomValues(new Uint32Array(1))[0]%1000000000}catch(e){return Math.floor(Math.random()*1e9)}}
   /* 오늘의 시드와 같은 시드(지나간 날의 시드를 번호로 입력한 경우 포함)면 그날의 출신·타고난 것 지정을 그대로 쓴다 */
   const dailyKeyOf=seed=>UI.daily&&seed===dailySeed(UI.daily)?UI.daily:(Object.keys(CFG.dailyPlan||{}).find(k=>dailySeed(k)===seed)||null);
-  function born(seed,name,daily){UI.team=null;const dk=daily?UI.daily:dailyKeyOf(seed),dly=!!dk;E.reseed(seed);const pl=dly&&CFG.dailyPlan[dk];{const uo=!dly&&UI.origin&&loadUnlocks().includes('origin:'+UI.origin)?UI.origin:null;BC=E.newChar(!dly&&UI.job&&loadUnlocks().includes(UI.job)?UI.job:null,uo||(dly?(pl&&pl.origin)||CFG.dailyOrigin:null))}UI.newOrigin=null;if(pl&&pl.place==='N'&&BC.r)BC.r.n=3;if(pl&&pl.innate&&D.innate[pl.innate])BC.innate=pl.innate;if(pl&&pl.innate2&&pl.innate2!==pl.innate&&D.innate[pl.innate2])BC.innate2=pl.innate2;BC.seed=seed;BC.name=name||'';BC.fresh=true;if(SISSHARE)sisForce()}
+  function born(seed,name,daily){UI.team=null;const dk=daily?UI.daily:dailyKeyOf(seed),dly=!!dk;E.reseed(seed);const pl=dly&&CFG.dailyPlan[dk];{const uo=!dly&&UI.origin&&loadUnlocks().includes('origin:'+UI.origin)?UI.origin:null;BC=E.newChar(!UI.forceO&&!dly&&UI.job&&loadUnlocks().includes(UI.job)?UI.job:null,UI.forceO||uo||(dly?(pl&&pl.origin)||CFG.dailyOrigin:null))}UI.newOrigin=null;if(pl&&pl.place==='N'&&BC.r)BC.r.n=3;if(pl&&pl.innate&&D.innate[pl.innate])BC.innate=pl.innate;if(pl&&pl.innate2&&pl.innate2!==pl.innate&&D.innate[pl.innate2])BC.innate2=pl.innate2;BC.seed=seed;BC.name=name||'';BC.fresh=true;if(SISSHARE)sisForce()}
   /* 화면 폭이 휴대폰/PC 경계를 넘으면 전투 화면을 다시 그린다 (재생 중에는 그대로) */
   window.addEventListener('resize',()=>{if(UI.screen==='combat'&&!PLAYING&&UI.wasMobile!==isMobile())render()});
   app.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;

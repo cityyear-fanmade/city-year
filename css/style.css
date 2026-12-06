@@ -371,6 +371,7 @@ details.more{font-size:.85em}details.more summary{cursor:pointer;color:var(--dim
 .chip.on{background:color-mix(in srgb,currentColor 18%,transparent)}
 button.chip{cursor:pointer;background:transparent}
 .seg.kinds{flex-wrap:wrap}.seg.kinds button{flex:1 1 auto;font-size:12px;padding:8px 6px;min-height:36px}
+.seg.kinds.rectabs{display:grid;grid-template-columns:repeat(5,1fr)}.seg.kinds.rectabs button{border-top:1px solid var(--line2);margin-top:-1px;white-space:nowrap;padding:8px 2px}   /* 기록실 탭 9개: 7+2로 갈리던 것을 5+4로 */
 .seg.kinds button.on{background:var(--kc,var(--gold));color:var(--gold-ink)}
 .invr.stash{grid-template-columns:auto 1fr auto;align-items:center}
 .invr.stash>span:last-child{grid-column:auto}
@@ -789,6 +790,8 @@ html[data-scr="combat"] .wrap{padding-bottom:92px}
 .pcard{position:relative;font:inherit;color:var(--fg);text-align:left;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:34px 12px 12px;min-height:170px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
 .pcard .pk{position:absolute;left:12px;top:10px;font:600 11px/1 var(--mono);letter-spacing:.1em}
 .pcard .pn{font-size:18px}
+.pcard.armed{border-color:var(--bad,#c55);box-shadow:0 0 0 2px var(--bad,#c55) inset}
+.pcard .parm{color:var(--bad,#c55);font-weight:600}
 .pcard .pe{flex:1;font-size:14px;line-height:1.5}
 .pcard .pm{opacity:.7}
 .pcard.pc-c{border-color:#8a3a3a;background:#241616}.pcard.pc-c .pk{color:#e07a7a}
@@ -847,6 +850,8 @@ html[lang="ja"] *{word-break:normal !important;line-break:strict;overflow-wrap:a
 html[lang="ja"] .chip,html[lang="ja"] .btn b{overflow-wrap:break-word}
 .langseg{margin-bottom:6px}
 .langseg button{flex:1}
+.title-side .seg.langseg{grid-template-columns:repeat(3,1fr)}   /* PC 첫 화면 왼쪽 칸: 언어 셋이 한 줄에 (English만 아랫줄로 떨어지던 문제) */
+.title-side .langseg button{padding:8px 2px;white-space:nowrap}
 
 /* 한국어 줄바꿈: 단어 단위로 줄을 바꾼다(글자 중간에서 끊기지 않게). 아주 긴 덩어리는 넘치지 않도록 필요하면 끊는다. 일본어는 위의 규칙을 쓴다 */
 html:not([lang="ja"]) body{word-break:keep-all;overflow-wrap:anywhere;line-break:strict}
@@ -1063,3 +1068,60 @@ html[data-skin="base"]:not([data-sis]) #app{position:relative;z-index:1}
 .tsettle{animation:settle .35s ease-out}
 
 .tutlang{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}.tutlang>.langnote,.tutlang>p{align-self:stretch}.tutlang .langseg button{white-space:nowrap}
+
+/* ===== 무한 모드-베타: html[data-beta] · 어긋난 자리(다른 차원). 고른 스킨의 구조(액자·테두리·글자·강조색)는 그대로 두고,
+   배경·패널·선·액자 색만 보랏빛으로 기울이고 위쪽에 보랏빛 번짐을 더한다(2026-12-04) ===== */
+html[data-beta]{--betaglow:radial-gradient(120% 60% at 50% -12%,rgba(150,90,255,.17),transparent 62%),radial-gradient(80% 50% at 100% 112%,rgba(70,200,190,.06),transparent 60%),repeating-linear-gradient(0deg,rgba(200,170,255,.014) 0 1px,transparent 1px 3px)}
+html[data-beta]:is(:not([data-skin]),[data-skin="base"]){--bg:#151022;--panel:#1a162d;--panel2:#1f1b35;--line:#3a315a;--line2:#473f6c;--dim:#958eb7}
+html[data-beta]:is(:not([data-skin]),[data-skin="base"]) body{background:var(--betaglow),var(--bg);background-attachment:fixed}
+html[data-beta][data-skin="dante"]{--bg:#160c1a;--panel:#1f111e;--panel2:#261521;--line:#502c44;--line2:#6d3a4c;--dim:#bc9eab;--frame:#5b2f4c;--frame2:#773f53}
+html[data-beta][data-skin="dante"] body{background:var(--betaglow),repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px),var(--bg);background-attachment:fixed}
+html[data-beta][data-skin="dante"] .wrap{background:linear-gradient(180deg,#1b0e1d,#130914)}
+html[data-beta][data-skin="dante"] .arena,html[data-beta][data-skin="dante"] .log{background:#140a16}
+html[data-beta][data-skin="dante"] .card.sel{background:#3a1d2e}
+html[data-beta][data-skin="terminal"]{--bg:#100a1a;--panel:#0f0c1d;--panel2:#121127;--line:#2d3563;--line2:#354d86;--dim:#a0afda}
+html[data-beta][data-skin="terminal"] body{background:var(--betaglow),radial-gradient(ellipse at 50% 30%,#120c22,#040208 70%);background-attachment:fixed}
+html[data-beta][data-skin="terminal"] .wrap{background:linear-gradient(180deg,#0a0716,#03020a);box-shadow:0 0 0 2px #2a2f34,0 0 0 4px var(--shell2),0 14px 40px rgba(0,0,0,.8),inset 0 0 40px rgba(150,110,255,.10)}
+html[data-beta][data-skin="ruina"]{--bg:#0d0716;--panel:#110a18;--panel2:#140c1a;--line:#463449;--line2:#785d63;--dim:#b6a0a6;--glow:rgba(176,124,255,.16)}
+html[data-beta][data-skin="ruina"] body{background:var(--betaglow),conic-gradient(from 45deg at 50% 50%,rgba(226,192,122,.012) 0 25%,transparent 0 50%,rgba(226,192,122,.012) 0 75%,transparent 0) 0 0/46px 46px,var(--bg);background-attachment:fixed}
+html[data-beta][data-skin="ruina"] .wrap{background:radial-gradient(ellipse at 50% 0%,#140b1c,#050309 55%)}
+html[data-beta] .famlock{border-style:dashed;opacity:.8}
+
+/* 레바테인 길 A: 사슬 고리(칼날 궤적을 따라 놓이는 금색 고리) */
+.hfx .clink{position:absolute;width:16px;height:7px;margin:-3.5px -8px;border:2px solid #e6c477;border-radius:50%;transform:rotate(var(--a,0deg));opacity:0;box-shadow:0 0 6px #e6c47788;mix-blend-mode:screen;animation:clinkA .55s ease-out var(--d,0ms) both}
+@keyframes clinkA{0%{opacity:0;transform:rotate(var(--a,0deg)) scale(.4)}25%{opacity:1;transform:rotate(var(--a,0deg)) scale(1)}100%{opacity:0;transform:rotate(var(--a,0deg)) translateY(7px) scale(.9)}}
+
+/* 레바테인 A 시험장: GPT가 만든 PNG 파츠(사슬 · 찌르기 · 충격) 배치 */
+.hfx .lvs{position:absolute;pointer-events:none;opacity:0;max-width:none;transform:translate(-50%,-50%) scaleX(var(--fx,1)) rotate(var(--r,0deg)) scale(var(--s,1));animation:lvsA var(--t,.5s) ease-out var(--d,0ms) both}
+@keyframes lvsA{0%{opacity:0;transform:translate(-50%,-50%) scaleX(var(--fx,1)) rotate(var(--r,0deg)) scale(calc(var(--s,1)*.7))}22%{opacity:1;transform:translate(-50%,-50%) scaleX(var(--fx,1)) rotate(var(--r,0deg)) scale(var(--s,1))}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--tx,0px)),calc(-50% + var(--ty,0px))) scaleX(var(--fx,1)) rotate(var(--r,0deg)) scale(calc(var(--s,1)*1.06))}}
+
+/* 봉인된 레바테인 v2: 끊어진 사슬 조각(떨어짐) · 사슬 끊어지는 순간의 섬광 · 그을음 · 위로 떠오르는 불씨 */
+.hfx .clink.frag{opacity:0;animation:lvFrag .62s cubic-bezier(.3,.1,.7,1) var(--d,0ms) forwards}
+@keyframes lvFrag{0%{opacity:1;transform:rotate(var(--a)) translate(0,0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(calc(var(--a) + 220deg))}}
+.hfx .lvsnap{position:absolute;width:var(--w,30px);height:var(--w,30px);margin:calc(var(--w,30px) / -2);border-radius:50%;background:radial-gradient(circle,#fff 0 16%,var(--c) 38%,transparent 70%);opacity:0;mix-blend-mode:screen;pointer-events:none;animation:lvSnap .26s ease-out var(--d,0ms) forwards}
+@keyframes lvSnap{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.7)}}
+.hfx .scorch{position:absolute;width:var(--w,46px);height:calc(var(--w,46px) * .55);margin:calc(var(--w,46px) * -.275) calc(var(--w,46px) * -.5);border-radius:50%;background:radial-gradient(closest-side,rgba(18,6,4,.78),rgba(110,26,10,.5) 52%,rgba(255,120,40,.28) 72%,transparent);opacity:0;pointer-events:none;animation:lvScorch 1.15s ease-out var(--d,120ms) forwards}
+@keyframes lvScorch{0%{opacity:0;transform:scale(.55)}14%{opacity:1;transform:scale(1)}70%{opacity:.75}100%{opacity:0;transform:scale(1.05)}}
+.hfx .spk.ember{width:7px;height:7px;margin:-3.5px;border:0;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c);transform:none;animation:lvEmber var(--t,.9s) ease-out var(--d,0ms) forwards}
+@keyframes lvEmber{0%{opacity:0;transform:translate(0,0) scale(1)}12%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+
+/* 봉인된 레바테인 카드 v3: 묵직한 타격(상자 내려앉음 · 납작한 충격파 · 튀었다 떨어지는 파편)과 단검 찌르기 */
+.ent:has(.hfx .lvjolt){animation:lvJolt .26s cubic-bezier(.2,.8,.3,1) 80ms}
+.ent:has(.hfx .lvjolt.late){animation-delay:220ms}
+.ent:has(.hfx .lvjolt.p2){animation-name:lvJolt2}
+.ent:has(.hfx .lvjolt.p3){animation-name:lvJolt3;animation-duration:.32s}
+@keyframes lvJolt{0%{transform:translate(0,0)}25%{transform:translate(0,5px)}55%{transform:translate(0,-2px)}100%{transform:translate(0,0)}}
+@keyframes lvJolt2{0%{transform:translate(0,0)}20%{transform:translate(-2px,8px)}45%{transform:translate(2px,-3px)}70%{transform:translate(-1px,1px)}100%{transform:translate(0,0)}}
+@keyframes lvJolt3{0%{transform:translate(0,0) scale(1)}18%{transform:translate(0,11px) scale(1.01,.98)}40%{transform:translate(-3px,-4px)}62%{transform:translate(2px,2px)}100%{transform:translate(0,0)}}
+.hfx .lvjolt{display:none}
+.hfx .lvwave{position:absolute;width:var(--w,100px);height:calc(var(--w,100px) * .3);margin:calc(var(--w,100px) * -.15) calc(var(--w,100px) * -.5);border-radius:50%;border:5px solid var(--c);box-shadow:0 0 10px var(--c);opacity:0;pointer-events:none;animation:lvWave .42s cubic-bezier(.1,.7,.3,1) var(--d,0ms) forwards}
+.hfx .lvwave.round{height:var(--w,100px);margin:calc(var(--w,100px) * -.5)}
+.hfx .lvwave.thin{border-width:2px;box-shadow:none}
+@keyframes lvWave{0%{opacity:1;transform:scale(.15)}100%{opacity:0;transform:scale(1);border-width:1px}}
+.hfx .lvchunk{position:absolute;width:var(--s,6px);height:var(--s,6px);margin:calc(var(--s,6px) / -2);background:var(--c);border:1px solid #0e0806;opacity:0;animation:lvChunk .6s linear var(--d,0ms) forwards}
+@keyframes lvChunk{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.4)}10%{opacity:1;transform:translate(calc(var(--dx) * .12),calc(var(--pk) * .3)) rotate(calc(var(--rz) * .1))}45%{transform:translate(calc(var(--dx) * .55),var(--pk)) rotate(calc(var(--rz) * .5));animation-timing-function:ease-in}100%{opacity:0;transform:translate(var(--dx),var(--fall)) rotate(var(--rz))}}
+.hfx .lvdag{position:absolute;width:0;height:0;opacity:0;transform:rotate(var(--r,0deg));animation:lvDag .3s cubic-bezier(.15,.9,.3,1) var(--d,0ms) forwards}
+.hfx .lvdag span{position:absolute;top:-15px;width:120px;height:30px;display:block}
+.hfx .lvdag svg{width:100%;height:100%;display:block}
+.hfx .lvdag.big span{top:-22px;width:176px;height:44px}
+@keyframes lvDag{0%{opacity:0;translate:calc(var(--fl) * -70px) 0}22%{opacity:1;translate:calc(var(--fl) * 4px) 0}50%{opacity:1;translate:0 0}100%{opacity:0;translate:calc(var(--fl) * -26px) 0}}

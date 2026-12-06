@@ -1,6 +1,6 @@
 {
  "lang": "en",
- "note": "프로젝트 문 공식 영어판 기준 용어. status가 불확실인 항목은 영어판에서 직접 확인 후 확정",
+ "note": "프로젝트 문 공식 영어판 기준 용어. status가 불확실인 항목은 영어판에서 직접 확인 후 확정 · 2026-12-05 림버스 공식 번역(한·영·일 같은 ID 짝)과 라오루 위키 기준으로 정리. 한국어 원문은 그대로 두고 번역만 맞춘다.",
  "terms": [
   {
    "ko": "해결사",
@@ -30,12 +30,12 @@
   {
    "ko": "뒤틀림",
    "en": "Distortion",
-   "note": "공식"
+   "note": "공식(림버스)"
   },
   {
    "ko": "특색",
    "en": "Color",
-   "note": "공식 (Color Fixer 등) · Singularity(특이점)와 구분"
+   "note": "공식(림버스)"
   },
   {
    "ko": "환상체",
@@ -59,8 +59,8 @@
   },
   {
    "ko": "발톱",
-   "en": "Claw",
-   "note": "공식"
+   "en": "the Claw",
+   "note": "공식(림버스) · 머리의 발톱"
   },
   {
    "ko": "색인",
@@ -70,7 +70,7 @@
   {
    "ko": "조율자",
    "en": "Arbiter",
-   "note": "불확실 · 확인 필요"
+   "note": "공식(림버스)"
   },
   {
    "ko": "흑운회",
@@ -90,7 +90,7 @@
   {
    "ko": "정신력",
    "en": "Sanity",
-   "note": "Limbus 공식 키워드 기준"
+   "note": "공식(림버스)의 SP에 해당하지만 Sanity 유지 (사용자 결정)"
   },
   {
    "ko": "호흡",
@@ -129,8 +129,8 @@
   },
   {
    "ko": "흑수",
-   "en": "Black Hand? (불확실)",
-   "note": "확인 필요 · 흑운회와 다르다"
+   "en": "Heishou",
+   "note": "공식(림버스) · 흑운회와 다르다"
   },
   {
    "ko": "심볼",
@@ -171,6 +171,221 @@
    "ko": "특색 시험",
    "en": "Color Trial",
    "note": "이 게임 용어"
+  },
+  {
+   "ko": "엄지",
+   "en": "the Thumb",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "검지",
+   "en": "the Index",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "중지",
+   "en": "the Middle",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "약지",
+   "en": "the Ring",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "소지",
+   "en": "the Pinky",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "언더보스",
+   "en": "Sottocapo",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "엄지의 대부",
+   "en": "the Thumb's Godfather",
+   "note": "비공식(원작에 없음) · 언더보스(Sottocapo)와 구분"
+  },
+  {
+   "ko": "대부",
+   "en": "Godfather",
+   "note": "비공식(원작에 없음)"
+  },
+  {
+   "ko": "수행자",
+   "en": "Proselyte",
+   "note": "공식(림버스) · 검지"
+  },
+  {
+   "ko": "대행자",
+   "en": "Proxy",
+   "note": "공식(림버스) · 검지"
+  },
+  {
+   "ko": "전령",
+   "en": "Messenger",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "신탁대행자",
+   "en": "Oracle Proxy",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "지령",
+   "en": "Prescript",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "큰형님",
+   "en": "Great Brother",
+   "note": "공식(림버스) · 중지"
+  },
+  {
+   "ko": "큰누님",
+   "en": "Great Sister",
+   "note": "공식(림버스) · 중지"
+  },
+  {
+   "ko": "원한의 장부",
+   "en": "the Book of Vengeance",
+   "note": "공식(림버스) (원작 한국어 앙갚음 장부)"
+  },
+  {
+   "ko": "원한 문신",
+   "en": "Vengeance Tattoo",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "밤의 송곳",
+   "en": "Night Awls",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "생크 협회",
+   "en": "Cinq Association",
+   "note": "공식(림버스) (원작 한국어 섕크)"
+  },
+  {
+   "ko": "시 협회",
+   "en": "Shi Association",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "리우 협회",
+   "en": "Liu Association",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "트레스 협회",
+   "en": "Tres Association",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "갈고리 사무소",
+   "en": "Hook Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "새벽 사무소",
+   "en": "Dawn Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "쐐기 사무소",
+   "en": "Wedge Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "어금니 사무소",
+   "en": "Molar Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "마침표 사무소",
+   "en": "Full-Stop Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "불주먹 사무소",
+   "en": "Firefist Office",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "가로등 사무소",
+   "en": "Streetlight Office",
+   "note": "위키(라오루)"
+  },
+  {
+   "ko": "윤 사무소",
+   "en": "Yun's Office",
+   "note": "위키(라오루)"
+  },
+  {
+   "ko": "시선 사무소",
+   "en": "Gaze Office",
+   "note": "위키(라오루)"
+  },
+  {
+   "ko": "둥지",
+   "en": "Nest",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "지정사서",
+   "en": "Patron Librarian",
+   "note": "위키(라오루)"
+  },
+  {
+   "ko": "관장",
+   "en": "Library Director",
+   "note": "위키(라오루)"
+  },
+  {
+   "ko": "불순물",
+   "en": "Impuritas Civitatis",
+   "note": "위키(라오루) · 등급명"
+  },
+  {
+   "ko": "홍원",
+   "en": "Hongyuan",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "돌네시아",
+   "en": "Dulcinea",
+   "note": "공식(림버스) (원작 한국어 돌시네아)"
+  },
+  {
+   "ko": "시지프 백화점",
+   "en": "Grand Magasin Sisyphe",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "레바테인",
+   "en": "Lævateinn",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "카세티",
+   "en": "Cassetti",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "W사",
+   "en": "W Corp.",
+   "note": "공식(림버스) · 영어는 Corp. 마침표"
+  },
+  {
+   "ko": "R사",
+   "en": "R Corp.",
+   "note": "공식(림버스)"
+  },
+  {
+   "ko": "L사",
+   "en": "L Corp.",
+   "note": "공식(림버스)"
   }
  ]
 }

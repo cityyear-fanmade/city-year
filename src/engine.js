@@ -1184,7 +1184,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 예의 1스택당 상대 명중 감소: 엄지의 서열(솔다토→대부)마다 다르다 (낮은 서열일수록 탄환이 적어 스택당 더 크다) */
   const thumbPer=A=>{const m=CFG.thumbManner;return Array.isArray(m)?m[Math.min(m.length-1,(A&&A.thumbFi)||0)]:m};
   /* 해결사 등록을 할 수 없는 진로(손가락·협회·날개 직원)는 그 진로의 최고 직급(손가락 대부·협회/날개 최고 직급·날개 대표)이면 해결사 1급과 같은 대접으로 본다 */
-  const topOfCareer=ch=>{if(isFounder(ch))return true;if(isFinger(ch)){const rs=D.fingers[ch.aff.name].ranks||[];return !!ch.fr&&rs.length>0&&ch.fr.tier>=Math.max(...rs.map(x=>x.tier))}const C_=D.careers&&ch.aff&&D.careers[ch.aff.type];return !!(C_&&C_.ranks&&ch.fi!=null&&ch.fi>=C_.ranks.length-1)};
+  const topOfCareer=ch=>{if(isFounder(ch))return true;if(isFinger(ch)){const rs=D.fingers[ch.aff.name].ranks||[];const ts=rs.flatMap(x=>x.branch?x.branch.map(y=>y.tier):[x.tier]).filter(t=>typeof t==='number');/* 검지 대행자·전령처럼 갈림길 직위의 등급도 센다 */return !!ch.fr&&ts.length>0&&ch.fr.tier>=Math.max(...ts)}const C_=D.careers&&ch.aff&&D.careers[ch.aff.type];return !!(C_&&C_.ranks&&ch.fi!=null&&ch.fi>=C_.ranks.length-1)};
   /* 해결사가 아닌 해금 출신은 해결사 급수가 없어도 1급 대접(급수 부족 패널티 면제 · 명장의 공방): 머리의 발톱·조율자는 처음부터(이미 높은 자리), 헤르메스는 검지 3급에 오르면, 도서관의 지정사서·까마귀 복제체는 CFG.topOriginYear년차부터 */
   const topOrigin=ch=>{const o=ch.o;if(!o)return false;if(o.key==='claw'||o.key==='arbiter')return true;if(o.herm||o.key==='hermes')return !!(ch.fr&&ch.fr.tier>=D.fingerRules.shopTier);if(o.key==='crow'||o.key==='librarian')return (ch.year||ch.yearNow||0)>=CFG.topOriginYear;return false};
   const rankMet=(ch,need)=>!!(ch.licensed&&ch.rank<=need)||(need>=1&&(topOfCareer(ch)||topOrigin(ch)||!!(ch.hw&&ch.hw.done)))   /* 홍원의 가주는 해결사 급수가 없어도 1급 대접(급수 부족 패널티·공방 등급) */;
@@ -1255,7 +1255,10 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function rewardCard(ch){const pool=D.rewards.filter(id=>!ownsCard(ch,id));return pool.length?one(pool):null}
   /* 사건·성장·보상 효과를 적용하고 화면용 칩을 돌려준다 */
   /* 소속에 들어간다: 소속·직급 기록을 새로 쓰고 첫 직급의 보정을 받는다 */
+  /* 레바테인 출생: 중지를 떠난 작은 아우(길 A는 장부에서 지워짐, 길 B는 중지를 떠난 뒤)는 중지에 다시 서지 못한다 */
+  const laevMidBan=ch=>!!(ch.flags&&ch.flags.laev&&(ch.flags.laevA||ch.flags.laevB)&&!(ch.aff&&ch.aff.name==='중지'));
   function joinAff(ch,J,name,chips){
+    if(name==='중지'&&laevMidBan(ch)){chips.push('중지의 장부에서 지워진 이름이다 · 중지에 다시 설 수 없다');return}
     /* 홍원의 자제는 어디에 몸을 둬도 홍원 소속이다: 다른 곳에 입사·입회하지 않는다(정보를 빼 오는 것뿐) */
     if(ch.hw){chips.push('홍원의 자제는 다른 곳에 소속되지 않는다 · 홍원 소속으로 남는다');return}
     /* 무한 모드: 새 소속에 들어가거나 이직하지 않는다 (사건 풀이 다시 돌아도 마찬가지) */
@@ -1285,6 +1288,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* 별에 선택받은 자만: 소지 루트 (손가락 서열 대신 인의예지 별을 이을 때마다 성도가 강해진다) */
     if(name==='소지'&&ch.flags.starborn&&!ch.pinkyFull){ch.fingerPick=false;ch.pinkyFull=true;if(!ch.pinky){ch.pinky=true;ch.pinkyYear=ch.year||0;addStats(ch.stats,D.pinky.fx)}return ['정식 소지 · 다른 손가락 서열 없이 소지 한 곳에만 선다 · '+D.pinky.e,'인의예지 별을 이을 때마다 그 별이 성도에 새겨진다 (추가 강화)']}
     if(!D.orgs.finger.includes(name))return null;
+    if(name==='중지'&&laevMidBan(ch))return null;
     const chips=[];ch.fingerPick=false;joinAff(ch,{type:'finger',from:'finger'},name,chips);return chips;
   }
   function applyFx(ch,fx){
@@ -1471,7 +1475,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.examSkip)ch.examSkipYear=ch.year;
     /* 해금 출생 루트: 처분 의뢰를 받으면(routeHunt) 준비물 고르기가 시작되고, 준비물을 고르면(routeKit) 수색이 시작된다 */
     if(fx.hermKill&&ch.bond){const b=ch.bond,kids=b.kids||[],n=kids.filter(k=>!k.dead).length;
-      kids.forEach(k=>{if(!k.dead)k.dead='herm'});b.st='lost';b.hermKilled=true;ch.famLoss=(ch.famLoss||0)+n;ch.hermLv=Math.max(ch.hermLv||0,1);
+      kids.forEach(k=>{if(!k.dead)k.dead='herm'});if(b.st==='married')b.wed=1;b.st='lost';b.hermKilled=true;ch.famLoss=(ch.famLoss||0)+n;ch.hermLv=Math.max(ch.hermLv||0,1);
       loseMind(ch,CFG.herm.killMind,t=>chips.push(t));chips.push(`가족을 잃었다 · 인연 사별${n?` · 아이 ${n}명`:''}`);chips.push('카두세우스-헤르메스 · 1차 강화')}
     if(fx.hermCompanion&&ch.bond&&ch.bond.st==='met'){ch.bond.companion=true;chips.push(`${ch.bond.name} · 곁에 남는다 · 결혼하지 않는다`)}
     if(fx.hermRefuse&&!ch.hermPen){ch.hermPen=true;chips.push(`지령 패널티 · 명중 −${CFG.herm.pen.hit} · 회피 −${CFG.herm.pen.eva} (헤르메스의 자비가 내릴 때까지)`)}
@@ -1604,12 +1608,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(req==='noroute')return !ch.rb&&!ch.hw;
     if(req==='bondmarried')return !!(ch.bond&&ch.bond.st==='married');
     if(req==='bondlost')return !!(ch.bond&&ch.bond.st==='lost');
+    if(req==='bondwidow')return !!(ch.bond&&ch.bond.st==='lost'&&ch.bond.wed);   // 결혼한 뒤 배우자를 잃음
     if(req==='nobond')return !(ch.bond&&(ch.bond.st==='married'||ch.bond.st==='lost'));
     {const al=(ch.bond&&ch.bond.kids||[]).filter(k=>!k.dead&&!k.pend);
       if(req==='kidsany')return al.length>0;if(req==='nokids')return al.length===0;
       if(req==='grand')return al.some(k=>k.grand);if(req==='kidsonly')return al.length>0&&!al.some(k=>k.grand)}
     if(req==='nofinger')return !isFinger(ch);
     if(req==='nojob')return !ch.job;
+    if(req.startsWith('job:'))return ch.job===req.slice(4);   // 머리 소속 출생 전용 (job:claw · job:arbiter)
     if(req==='canfix')return !noFixer(ch);
     /* 내 사무소(대표) / 남의 사무소 직원 */
     if(req==='ownoffice')return (!!ch.aff&&!!ch.aff.own)||(!!ch.office&&isWs(ch));
@@ -1680,7 +1686,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     ch.namePend=null;return null;
   }
   function loseMind(ch,n,out){
-    if(n<=0||ch.distForm)return;if(hasInn(ch,'will'))n=Math.ceil(n*CFG.innate.willCut);const m0=ch.mind;ch.mind=Math.max(mindFloor(ch),ch.mind-n);
+    if(n<=0||ch.distForm||ch.beta)return;if(hasInn(ch,'will'))n=Math.ceil(n*CFG.innate.willCut);const m0=ch.mind;ch.mind=Math.max(mindFloor(ch),ch.mind-n);
     if(ch.mind<m0&&out)out(`정신력 −${m0-ch.mind} (${ch.mind}/${mindMax(ch)})`);
     if(ch.ego)return;
     /* 검은 가면: 무한 모드 전까지는 정신력이 바닥에 닿아도 뒤틀리지도 E.G.O가 개화하지도 않는다(정신력 1에서 버틴다) */
@@ -1934,7 +1940,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function bondTaboo(ch){const b=ch.bond;if(b&&b.st==='married'&&b.tabooAt==null)b.tabooAt=ch.year||0}
   /* 결혼한 뒤의 배우자의 죽음 (큰 대가). 아이는 남는다 */
   function bondDeath(ch,chips){
-    const b=ch.bond;b.st='lost';
+    const b=ch.bond;b.st='lost';b.wed=1;
     ch.stats.mindMax=(ch.stats.mindMax||0)-BD.lossMind;ch.mind=Math.min(ch.mind,mindMax(ch));
     chips.push(`배우자의 죽음 · ${b.name}`);chips.push(`최대 정신력 −${BD.lossMind} (영구)`);
   }
@@ -2025,7 +2031,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(roll){const sc=marryScore(b),r=d(BD.die);ok=r+sc>=BD.marryNeed;chips.push(`1d${BD.die} · ${r} + 인연 ${sc} = ${r+sc} (${BD.marryNeed} 이상이면 성공)`)}
     if(ok){bondMarry(ch,chips);return}
     b.tries=(b.tries||0)+1;chips.push(bondFill(roll?D.bond.proposeNo:D.bond.proposeWaitFail,b)+` · 남은 기회 ${Math.max(0,BD.tries-b.tries)}/${BD.tries}`);
-    if(b.tries>=BD.tries)bondLeft(ch,chips);else b.next=(ch.year||0)+bondGap();
+    const R_=bondData(ch);
+    /* wedOpt 줄기는 기회를 다 써도 떠나지 않고 결혼 없이 곁에 남는다 */
+    if(b.tries>=BD.tries){if(R_&&R_.wedOpt){b.companion=true;chips.push(bondFill(R_.stayT||'{n}은 곁에 남았다.',b));chips.push(`${b.name} · 곁에 남는다 · 결혼하지 않는다`)}else bondLeft(ch,chips)}else b.next=(ch.year||0)+(R_&&R_.gap?R_.gap[0]+d(R_.gap[1]-R_.gap[0]+1)-1:bondGap());
   }
   /* 인연 루트: 혈귀는 혈귀 전용, 동부 외곽 출신은 외곽 전용, 그 밖에는 소속(사무소·협회·날개·손가락) */
   const FINGER_ROUTE={'엄지':'thumb','검지':'pointer','중지':'middle','약지':'ring'};
@@ -2033,7 +2041,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const bondTx=ch=>(lakeOn(ch)&&D.bond&&D.bond.lake)?Object.assign({},D.bond,D.bond.lake):D.bond;
   /* 해금 출생이 2막 끝에서 이어 살 때 쓰는 엔딩 키: 무한 모드 도입 문구가 이 키로 갈린다 */
   const infKey=ch=>{const o=ch&&ch.o&&ch.o.key,f=(ch&&ch.flags)||{};return o==='crow'&&f.crow_succeed?'crowsucceed':(o==='hermes'||(ch&&ch.o&&ch.o.herm))?(f.herm_obey?'hermobey':'hermfree'):o==='librarian'?(f.lib_block?'libclose':'libstay'):o==='claw'?(f.cl_return?'clawreturn':'clawstay'):o==='arbiter'?(f.ab_keep?'arbkeep':'arbdown'):o==='gweapon'?(f.gw_king&&ch.gw&&ch.gw.form?'gw'+ch.gw.form:'gwhuman'):''};
-  const bondRouteOf=ch=>(ch.o&&ch.o.herm)?(ch.bond?'hermes':null):(ch.o&&ch.o.key==='blackmask')?'blackmask':(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter'))?ch.o.key:(ch.o&&ch.o.key==='librarian')?'librarian':(ch.o&&ch.o.key==='crow')?'crow':(ch.o&&ch.o.key==='gweapon'&&ch.flags&&ch.flags.gw_fall)?'gweapon':lakeOn(ch)?'lake':(ch.o&&ch.o.race==='hyeolgwi')?'hyeolgwi':ch.hw?'hcorp':ch.rb&&ch.rb.out?'rcorp':(ch.o&&ch.o.n==='동부 출신 외곽 생존자')?'east':(ch.pinky&&!isFinger(ch)&&!ch.hw)?'finger':(ch.licensed&&(!ch.aff||ch.aff.own||(ch.office&&isWs(ch)))?'freelance':(synOf(ch)?synOf(ch):ch.aff&&ch.aff.type==='finger'&&FINGER_ROUTE[ch.aff.name]?FINGER_ROUTE[ch.aff.name]:ch.aff&&BD.routes.includes(ch.aff.type)?ch.aff.type:null));
+  const bondRouteOf=ch=>(ch.o&&ch.o.herm)?(ch.bond?'hermes':null):(ch.flags&&ch.flags.laevB)?'laevB':(ch.flags&&ch.flags.laevA)?'laevA':(ch.o&&ch.o.key==='blackmask')?'blackmask':(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter'))?ch.o.key:(ch.o&&ch.o.key==='librarian')?'librarian':(ch.o&&ch.o.key==='crow')?'crow':(ch.o&&ch.o.key==='gweapon'&&ch.flags&&ch.flags.gw_fall)?'gweapon':lakeOn(ch)?'lake':(ch.o&&ch.o.race==='hyeolgwi')?'hyeolgwi':ch.hw?'hcorp':ch.rb&&ch.rb.out?'rcorp':(ch.o&&ch.o.n==='동부 출신 외곽 생존자')?'east':(ch.pinky&&!isFinger(ch)&&!ch.hw)?'finger':(ch.licensed&&(!ch.aff||ch.aff.own||(ch.office&&isWs(ch)))?'freelance':(synOf(ch)?synOf(ch):ch.aff&&ch.aff.type==='finger'&&FINGER_ROUTE[ch.aff.name]?FINGER_ROUTE[ch.aff.name]:ch.aff&&BD.routes.includes(ch.aff.type)?ch.aff.type:null));
   /* 루트에 variants가 있으면 만날 때 무작위로 하나가 정해진다 */
   const bondData=ch=>{const b=ch.bond,R=b&&D.bond&&D.bond.routes[b.route];return R?(R.variants?R.variants[b.variant||0]:R):null};
   /* 검은 가면: 12년차에 고급 해결사(특색 1급)와 강제로 만난다. 거절하면 3년 뒤 책을 읽는 사람을 한 번 더 만나고, 그것도 거절하면 닫힌다 */
@@ -2049,7 +2057,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const B=bondTx(ch);let rt=bondRouteOf(ch);
     /* 히든: 해결사 급수가 BD.hidden.rank급 이상(숫자 rank<=)이면 가끔 처음부터 2~1급 해결사인 상대를 만난다 */
     if(['thumb','pointer','middle','ring'].includes(rt)&&B.routes.finger&&d(100)<=BD.fingerGeneric)rt='finger';
-    if(rt&&rt!=='hyeolgwi'&&rt!=='rcorp'&&rt!=='hcorp'&&rt!=='crow'&&rt!=='gweapon'&&rt!=='librarian'&&rt!=='claw'&&rt!=='arbiter'&&ch.licensed&&ch.rank<=BD.hidden.rank&&B.routes.highfixer&&d(100)<=BD.hidden.chance)rt='highfixer';
+    if(rt&&rt!=='laevA'&&rt!=='laevB'&&rt!=='hyeolgwi'&&rt!=='rcorp'&&rt!=='hcorp'&&rt!=='crow'&&rt!=='gweapon'&&rt!=='librarian'&&rt!=='claw'&&rt!=='arbiter'&&ch.licensed&&ch.rank<=BD.hidden.rank&&B.routes.highfixer&&d(100)<=BD.hidden.chance)rt='highfixer';
     const R0=rt&&B&&B.routes[rt];
     if(!R0)return null;
     if(R0.pick&&R0.variants)return {t:R0.meet.t,x:R0.meet.x,c:[...R0.variants.map((V,i)=>({l:V.who,h:V.pickH+' · 동반자의 이름을 정한다',ok:{t:V.meet.x,fx:{bondMeet:rt,bondVariant:i}}})),{l:B.meetNo,h:'다시 만나지 않는다',ok:{t:B.meetNoT,fx:{bondDecline:true}}}]};
@@ -2139,7 +2147,11 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         {l:bondFill(S.b,b),h:'변화 없음',ok:{t:resT(S.bt,B.stepBTs,B.stepBT),fx:{}}}]};
     }
     /* 청혼 없이 곁에 남는 줄기(시지프 인연: 원레그·아네트·팔레트·붉은 신 보호): 단계가 끝나면 곁에 남을지만 정한다. 결혼과 아이는 없다 */
-    if(R.noWed)return {t:R.propose.t,x:bondFill(R.propose.x,b),c:[{l:R.stayL||'곁에 남는다',h:'결혼과 아이는 없다 · 곁에 남는다',ok:{t:bondFill(R.stayT||'{n}은 곁에 남았다.',b),fx:{hermCompanion:true}}}]};
+    /* wedOpt(시지프 원레그·아네트·팔레트, 2026-12-06): 청혼해 결혼할 수도, 결혼 없이 곁에 남을 수도 있다. 인연을 하나도 쌓지 않았으면 곁에 남는 길만 열린다(이미 곁에 있던 사람이라 떠나지 않는다) */
+    const stayC=R.noWed?{l:R.stayL||'곁에 남는다',h:R.wedOpt?'결혼하지 않는다 · 곁에 남는다 · 아이는 없다':'결혼과 아이는 없다 · 곁에 남는다',ok:{t:bondFill(R.stayT||'{n}은 곁에 남았다.',b),fx:{hermCompanion:true}}}:null;
+    /* 레바테인 소녀(2026-12-06): 곁에 남거나, 떠나보내는 갈래(leaveL)가 함께 열린다. 떠나보내면 bondLeft(최대 정신력 −leaveMind)와 R.left 문구 */
+    const leaveC=R.leaveL?{l:R.leaveL,h:R.leaveH||`떠나보낸다 · 최대 정신력 −${BD.leaveMind} (영구)`,ok:{t:R.leaveT?bondFill(R.leaveT,b):'',fx:{bondLeave:true}}}:null;
+    if(R.noWed&&!(R.wedOpt&&((b.love||0)||(b.extra||0))))return {t:R.propose.t,x:bondFill(R.propose.x,b),c:leaveC?[stayC,leaveC]:[stayC]};
     /* 인연 이벤트를 하나도 쌓지 않았다면 상대는 관심이 없다: 청혼 자리가 열리지 않고 조용히 떠난다 */
     /* 검은 가면: 청혼은 상대가 먼저 한다. 플레이어는 받을지 미룰지만 고른다. 미뤄도 기회가 줄지 않고 상대는 떠나지 않는다 */
     if(ch.o&&ch.o.key==='blackmask'){const n=b.bmAsk||0,x0=bondFill(R.propose.x,b),x1=bondFill('{n}이 먼저 말을 꺼냈다. 함께 살자고 했다.',b);
@@ -2157,10 +2169,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return {t:R.propose.t,x:bondFill(R.propose.x,b),c:[
       {l:B.proposeYes,h:`인연 ${Math.min(b.love||0,BD.steps)}/${BD.steps}${b.extra?` · 더 쌓은 인연 ${b.extra}`:''} · 1d${BD.die} + 인연이 ${BD.marryNeed} 이상이면 결혼 · 남은 기회 ${left}/${BD.tries}`,ok:{t:bondFill('{n}에게 말을 꺼냈다. 답이 돌아오기까지의 시간이 길게 느껴졌다.',b),fx:{bondPropose:true}}},
       ...(1+marryScore(b)<BD.marryNeed?[{l:B.proposeWait,h:`1d${BD.waitDie} · ${BD.waitDc} 이상이면 인연이 더 쌓인다 · 청혼 기회는 쓰지 않는다 (보정 없음)`,check:{s:null,dc:BD.waitDc,pure:true,die:BD.waitDie},ok:{t:bondFill(B.proposeWaitOk,b),fx:{bondWait:true}},fail:{t:bondFill(B.proposeWaitFail,b),fx:{bondSlip:true}}}]:[]),
+      ...(stayC?[stayC]:[]),
       ...(ch.o&&ch.o.herm?[{l:'청혼하지 않는다',h:'함께 살지만 가족으로 묶지 않는다 · 곁에 남는다 · 결혼과 아이는 없다',ok:{t:bondFill('{n}에게 말을 꺼내지 않기로 했다. 그래도 같은 식탁에 앉는 날이 이어졌다. 이름 붙이지 않은 자리였다.',b),fx:{hermCompanion:true}}}]:[])]};
   }
   /* 일상: 사건이 있는 해 일부에 온다. 안정적으로 능력치를 조금 올려 주는 사건이고, 인연이 없는 캐릭터는 일부가 인연(조우자)을 만나는 사건이 된다 */
   const DL=CFG.daily;
+  /* 가족 사건(fam)은 뒷골목·둥지의 집이 무대다. 머리 소속(조율자·발톱), 대호수 항해, 홍원 가문 안, 뒤틀림, 베타(불순물)에서는 나오지 않는다 (뭍의 일상 사건과 같은 기준) */
+  const famOk=(ch,e)=>e.head?!(ch.distForm||ch.beta):famHome(ch);
+  const famHome=ch=>!(ch.job||ch.distForm||ch.beta||lakeOn(ch)||(ch.hw&&!ch.hw.out&&!ch.hw.done));
   function dailyEvent(G){
     const ch=G.ch,y=G.year,L=D.dailyLife;
     if(!L||!L.length||ch.distForm||ch.job||y<DL.from)return null;
@@ -2617,6 +2633,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 무한런: 마지막 해, 지금 위협 등급(-1이면 아직 기본 연차) */
   const lastYear=G=>G.infinite?Infinity:CFG.years+(G.endless?CFG.endless.span*CFG.endless.grades.length:0)+((G.ch&&G.ch.sisEnd&&D.sisyphus&&D.sisyphus.act2&&(!CFG.sis.share||CFG.sis.act2))?D.sisyphus.act2.length:0);   /* 시지프 2막: 55년차 뒤 5년(56~60) */
   const gradeAt=y=>y>CFG.years?Math.min(CFG.endless.grades.length-1,Math.floor((y-CFG.years-1)/CFG.endless.span)):-1;
+  /* 마지막 등급 전투(바랄 → 제나)가 있는 해인지: 있으면 그 전투를 돌려준다. 루트·인연(배우자의 죽음 등)·일상 사건보다 먼저 확인해서, 다른 사건이 그 해를 차지해 최종 전투를 건너뛰는 일이 없게 한다.
+     고정 전투를 쓰지 않는 루트(noFight)는 루트의 상대(routeFight)를 따로 만나므로 여기서는 고르지 않는다 */
+  function lastGradeFight(G){
+    const X_=CFG.endless,k_=G.year-CFG.years,baseEnd=CFG.years+X_.span*X_.grades.length;
+    if(!(k_>0&&k_%X_.span===0&&gradeAt(G.year)===X_.grades.length-1)||(G.infinite&&G.year>baseEnd))return null;
+    const R_=routeOf(G.ch);if(R_&&(R_.noFight!==false||(R_.noFight2&&G.year>CFG.years)))return null;
+    const bt=G.ch.beaten,f=bt.includes(X_.finalFirst)?(bt.includes(X_.finalNext)?null:X_.finalNext):X_.finalFirst;
+    return f?{type:'fight',enemy:f,enc:{label:X_.grades[gradeAt(G.year)]+' · 마지막 등급 전투'}}:null}
   /* 무한 모드의 위협 등급 번호(상한 없음) */
   const gradeRaw=y=>y>CFG.years?Math.floor((y-CFG.years-1)/CFG.endless.span):-1;
   /* 공방 카드 교환: 덱 카드 1장을 일반 전투 보상 카드(아직 없는 것) 중 무작위 1장으로 바꾼다 */
@@ -3488,6 +3512,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     hermSync(G.ch);riteSync(G.ch);tattooSync(G.ch);surgSync(G.ch);staffTick(G.ch,G.year);officeYear(G.ch,G.year);
     /* G.free: 해를 넘기지 않는 사건(유물·라만차·뒤틀림 등)이면 true → 화면에 연차를 표시하지 않는다 */
     G.free=true;const mc=G.ch;repairFixed(mc);repairDmin(mc);repairFixer(mc);starPinky(mc);if(isWs(mc))for(const id of (mc.relicIds||[]))if(!(mc.wsRelic&&mc.wsRelic[id]))wsAbsorb(mc,id);autoOffers(mc);if(mc.corp&&corpClearCheck(mc,[]))(mc.relics=mc.relics||[]).push('머리의 시험을 넘었다');if(mc.corp&&!mc.corp.up2&&mc.corp.forb>=CP.forbMax)corpUp2(mc,[]);
+    if(mc.beta&&CFG.beta&&CFG.beta.on){const bv=betaStep(G);if(bv)return bv}
     if(mc.distPick)setDistort(mc,'');
     /* 기업 루트: 이름 고르기를 건너뛴 채(자동 진행) 넘어오면 기본값으로 정한다 */
     if(mc.singPick)setSing(mc,one(Object.keys(CP.types)),'제로',true);
@@ -3498,7 +3523,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(mc.seongPick)setSeongdo(mc,'무명',true);
     if(mc.starPick)setStar(mc,'',true);
     if(mc.orgPick)chooseOrg(mc,one(D.orgs[mc.orgPick]));
-    if(mc.fingerPick)chooseFinger(mc,mc.thumbBias&&d(100)<=mc.thumbBias?'엄지':one(D.orgs.finger));
+    if(mc.fingerPick)chooseFinger(mc,mc.thumbBias&&d(100)<=mc.thumbBias?'엄지':one(D.orgs.finger.filter(n=>!(n==='중지'&&laevMidBan(mc)))));
     if(mc.pillPick)setPill(mc,'atk');
     if(mc.custPick)custBuild(mc,{name:'',atk:4,eva:4,hp:3,pas:'absorb'});
     if(mc.colorPick)setColorPick(mc,'brand');
@@ -3508,6 +3533,12 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(mc.distorted)return {type:'end',win:false,cause:'distort'};
     if(mc.sis&&sisOn(mc)){const sf0=sisFree(G);if(sf0)return sf0}   /* 시지프 백화점 안에서는 일반 정해진 사건(잊힌 유물 등)보다 시지프 사건이 먼저다 */
     if(!(mc.sis&&sisOn(mc))){   /* 백화점 안에서는 일반 정해진 사건을 건너뛰고 해만 넘긴다 */
+    /* 어느 유적의 작은 아우(레바테인 출생): 시작하자마자 인트로 장면을 차례로(해를 넘기지 않음), 길 B는 잊힌 유물을 놓친 이듬해 형님의 시험 */
+    {const LI=D.laevIntro;if(LI&&mc.flags&&mc.flags.laev){
+      if(!mc.laevDone){const k=mc.laevI||0,ev=JSON.parse(JSON.stringify(LI['s'+(k+1)]));if(k===4&&mc.flags.laevLag)ev.x=ev.lag+ev.x;delete ev.lag;return {type:'event',ev}}
+      if(mc.laevA&&!mc.laevAff&&LI.affA)return {type:'event',ev:JSON.parse(JSON.stringify(LI.affA))};   /* 길 A: 유적을 나온 뒤 몸을 담을 곳을 고른다 (중지는 막힘) */
+      if(mc.laevTestPend&&G.year>=(mc.laevTestAt||0)){mc.laevTestPend=false;mc.laevTestAsked=true;return {type:'event',ev:LI.trial}}
+      if(mc.laevTrialRes){const r_=mc.laevTrialRes;mc.laevTrialRes=null;return {type:'event',ev:r_==='ok'?LI.trialOk:LI.trialNo}}}}
     if(mc.distortPend&&!mc.ego){mc.distortPend=false;mc.distortDone=true;return {type:'event',ev:D.mindEvents.distort}}
     if(hasInn(mc,'mark')&&!mc.markOn&&G.year>=CFG.innate.markYear-1)return {type:'event',ev:D.innateEvents.mark};
     if(D.relicEvent&&!mc.relicEvt&&!mc.hw&&G.year===CFG.relicEvent.year-1){mc.relicEvt=true;return {type:'event',ev:(lakeOn(G.ch)&&D.lake&&D.lake.relicEvent)||D.relicEvent}}
@@ -3584,6 +3615,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(bondMarried(G.ch))gainMind(G.ch,BD.yearMind);if(G.ch.flags&&G.ch.flags.bm_family&&G.ch.bond&&['met','married'].includes(G.ch.bond.st))gainMind(G.ch,CFG.bmKeep.yearMind);G.lastIncome=earn(G.ch,income(G.ch));G.ch.money+=G.lastIncome}
     /* 근속: 진로가 있으면 해마다 포인트가 조금씩 쌓인다 */
     if(G.year>1&&CFG.promo.gain.year&&canPromote(G.ch))G.ch.pp=(G.ch.pp||0)+CFG.promo.gain.year*(isFinger(G.ch)&&G.ch.fingerMul||1);
+    {const lf=lastGradeFight(G);if(lf)return lf}   // 마지막 등급 전투가 있는 해는 다른 사건보다 전투가 먼저다
     {const wv=webStep(G);if(wv)return wv}
     {const gv=gwStep(G);if(gv)return {type:'event',ev:gv}}
     {const te=tabooOffer(G);if(te)return {type:'event',ev:te}}
@@ -3704,6 +3736,10 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* first 표시가 있는 사건(소속 전용 등)은 조건이 맞으면 먼저 나온다 */
     const fi=G.pool.findIndex(i=>D.events[i].first&&meets(G.ch,D.events[i].req));
     if(fi>=0)return evOut(G.pool.splice(fi,1)[0]);
+    /* 가족 사건(fam): 1막·2막에서 가족이 있으면 해마다 bond.famChance% 확률로 이번 바퀴에 아직 안 나온 가족 사건이 먼저 나온다 */
+    const FC=(CFG.bond&&CFG.bond.famChance)||0;
+    if(FC&&!G.infinite&&d(100)<=FC){const fp=G.pool.filter(i=>{const e=D.events[i];return e.fam&&famOk(G.ch,e)&&!(G.ch.hw&&e.noHw)&&meets(G.ch,e.req)});
+      if(fp.length){const fk=one(fp);G.pool.splice(G.pool.indexOf(fk),1);return evOut(fk)}}
     /* 출신 진로 보정이 있으면 그 진로의 권유 사건(tag)이 보정값 × pathEventMul % 확률로 먼저 나온다 */
     const tagged=G.pool.filter(i=>{const e=D.events[i];return !(G.ch.hw&&e.noHw)&&e.tag&&(G.ch.paths[e.tag]||0)>0&&meets(G.ch,e.req)});
     if(tagged.length){
@@ -3712,7 +3748,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     }
     /* 무한 모드: 같은 사건은 genCool해가 지나기 전에는 다시 나오지 않는다(풀이 한 바퀴 돌아도 같은 일이 연달아 반복되지 않게) */
     const gc=G.infinite?CFG.infinite.genCool:0,ea=G.evAt||(G.evAt={});
-    while(G.pool.length){const pi=G.pool.pop(),ev=D.events[pi];if(gc&&ea[pi]!=null&&G.year-ea[pi]<gc)continue;if(!(G.ch.hw&&ev.noHw)&&meets(G.ch,ev.req)&&(!ev.chance||d(100)<=ev.chance)){if(gc)ea[pi]=G.year;return evOut(pi)}}
+    while(G.pool.length){const pi=G.pool.pop(),ev=D.events[pi];if(gc&&ea[pi]!=null&&G.year-ea[pi]<gc)continue;if(!(G.ch.hw&&ev.noHw)&&!(ev.fam&&!famOk(G.ch,ev))&&meets(G.ch,ev.req)&&(!ev.chance||d(100)<=ev.chance)){if(gc)ea[pi]=G.year;return evOut(pi)}}
     return {type:'event',ev:D.events.find(e=>e.fallback)||D.events[0]};
   }
   /* 불길한 예감에 대한 답: go면 히든 보스, 아니면 원래 고정 전투 지정대로 조우 */
@@ -3812,8 +3848,23 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       chips.push('표지 발현 · 능력치 ×'+M_);chips.push(Object.entries(b).map(([k,v])=>`${{atk:'공격',eva:'회피',spd:'속도',check:'판정'}[k]||k} +${v}`).concat(`최대 HP +${hp}`,'적중마다 +2d3').join(' · '))}
     /* 선택지의 정신력: mind -1이면 2d3 감소, +1이면 2d3 회복 */
     if(c.mind){const x=d(3)+d(3);if(c.mind<0)loseMind(ch,x,t=>chips.push(t+' · 2d3'));else{const g=gainMind(ch,x);if(g)chips.push(`정신력 +${g} (${ch.mind}/${M.max})`)}}
+    if(fx.laevI!=null)ch.laevI=fx.laevI;
+    if(fx.laevLag)ch.flags.laevLag=1;
+    if(fx.laevPath==='A'){ch.laevDone=true;ch.flags.laevA=1;ch.laevA=true;const Z=CFG.laevO.A;addStats(ch.stats,Z.fx);ch.hp=ch.stats.maxHp;
+      giveRelic(ch,'laev');const g=ch.gear.weapon;if(g&&String(g.id).startsWith('laev')){g.n=Z.gearN;g.fx=Object.assign({},g.fx,{atk:Z.gearAtk});g.e=Z.gearE}
+      ch.deck=Z.deck.slice();ch.cardMoney=true;ch.relics.push('줄 그어진 작은아우 · 중지의 장부에서 지워졌다');
+      chips.push('길 A · 봉인된 레바테인 · 전용 카드 9장','능력치 · '+Z.e,'중지의 장부에서 이름이 지워졌다')}
+    if(fx.laevAff)ch.laevAff=true;
+    if(fx.laevPath==='B'){ch.laevDone=true;ch.flags.laevB=1;const Z=CFG.laevO.B;
+      ch.aff={type:'finger',name:'중지'};ch.affLog=['중지'];ch.fi=undefined;ch.fr=null;ch.pp=0;ch.promos=0;ch.strikes=0;for(let i=0;i<=Z.fi;i++)fingerStep(ch);
+      const T_=D.tattoos[Z.tat],L3=T_.lv[2];ch.tattoo={key:Z.tat,lv:3};for(const [k,v] of Object.entries(L3.fx)){ch.stats[k]=(ch.stats[k]||0)+v}ch.hp=ch.stats.maxHp;ch.relics=ch.relics||[];ch.relics.push(`${T_.n} 3단계 · ${L3.e}`);
+      equip(ch,Object.assign({},Z.gear));ch.relicBase=Z.relicBase;
+      chips.push('길 B · 중지 '+ch.fr.n,`${T_.n} 3단계 · ${L3.e}`,'무기 · '+Z.gear.n,`잊힌 유물 확률 ${Z.relicBase}%`)}
+    if(fx.laevTrial){const r=d(100),ok=r<=fx.laevTrial;ch.laevTrialRes=ok?'ok':'no';chips.push(`1d100 · ${r} (${fx.laevTrial} 이하)`,ok?'사슬 한 고리가 풀렸다':'사슬은 그대로였다')}
+    if(fx.laevGive){giveRelic(ch,'laev');chips.push('유물 · '+D.relics.laev.n+' ('+D.relics.laev.gear.e+')')}
+    if(fx.laevInk&&ch.tattoo){const Z=CFG.laevO.B.ink,T_=D.tattoos[ch.tattoo.key],L3=T_.lv[2].fx;for(const [k,v] of Object.entries(Z.fx)){const dv=v-(L3[k]||0);if(dv){ch.stats[k]=(ch.stats[k]||0)+dv;if(k==='maxHp')ch.hp+=dv}}ch.tattoo.lv=4;ch.relics.push(`${T_.n} 4단계 · ${Z.e}`);chips.push(`${T_.n} 4단계 · ${Z.e}`)}
     if(fx.relicRoll){const ca=relicChance(ch),r=d(100),ok=r<=ca&&relicChoices(ch).length;chips.push(`1d100 · ${r} (${ca} 이하${(ch.stats.relicApt||0)>0?' · 유물 적성':''}${ch.relicBase?' · 출신 보정':''})`);
-      if(ok){ch.relicPickLate=true;chips.push('유물이 손에 감긴다 · 하나를 고른다')}else{chips.push('손끝에 먼지만 묻었다');if(ch.o&&ch.o.n==='보냐텔리 가문'&&!ch.familyAsked)ch.familyPend=true;if(ch.o&&ch.o.n==='동부 출신 외곽 생존자'&&!ch.eastAsked){ch.eastPend=true;ch.eastAt=(ch.year||0)+2}}}
+      if(ok){ch.relicPickLate=true;chips.push('유물이 손에 감긴다 · 하나를 고른다')}else{chips.push('손끝에 먼지만 묻었다');if(ch.o&&ch.o.n==='보냐텔리 가문'&&!ch.familyAsked)ch.familyPend=true;if(ch.o&&ch.o.n==='동부 출신 외곽 생존자'&&!ch.eastAsked){ch.eastPend=true;ch.eastAt=(ch.year||0)+2}if(ch.flags&&ch.flags.laevB&&!ch.laevTestAsked&&!(ch.relicIds||[]).includes('laev')){ch.laevTestPend=true;ch.laevTestAt=(ch.year||0)+1}}}
     /* 보냐텔리 가문: 잊힌 유물을 놓치면 가문의 부름 · 오딘의 눈 */
     if(fx.odinRoll){const r=d(100),ok=r<=fx.odinRoll&&!(ch.relicIds||[]).includes('odin');chips.push(`1d100 · ${r} (${fx.odinRoll} 이하)`);
       if(ok){const wn_=giveRelic(ch,'odin',true);if(wn_)chips.push('유물 · '+D.relics.odin.n+' · '+wn_);else chips.push('유물 · '+D.relics.odin.n+' ('+D.relics.odin.e+')');if(wn_){}else if(ch.yeji)chips.push('패시브 · 가속하는 미래 · 버프 · 예지안 (전용 검술 카드 피해 +'+CFG.odin.yeji+')');else chips.push('버프 · 순간의 예지 · 첫 라운드 회피 +'+CFG.odin.first+' · 이후 +'+CFG.odin.after)}else{chips.push(ch.resoAsked?'유물고의 울림이 잦아들었다':'보물고는 비어 있었다');if(ch.o&&ch.o.n==='보냐텔리 가문'&&!ch.resoAsked){ch.resoPend=true;ch.resoAt=(ch.year||0)+3}}}
@@ -3882,6 +3933,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         w.fx[row.key]=(w.fx[row.key]||0)+gain;(w.chgFx=w.chgFx||{})[row.key]=(w.chgFx[row.key]||0)+gain;w.chg=(w.chg||0)+1;ch.stats[row.key]=(ch.stats[row.key]||0)+gain;if(row.key==='maxHp')ch.hp=Math.min(ch.stats.maxHp,ch.hp+gain);
         if(typeof w.e==='string'){w.e=w.e.replace(/ · 변화 \d+단계$/,'');if(row.key==='atk'&&/공\+\d+/.test(w.e))w.e=w.e.replace(/공\+\d+/,'공+'+w.fx.atk);w.e+=` · 변화 ${w.chg}단계`}
         chips.push(`변화 · ${w.n} ${w.chg}단계 · 파편 ${row.cost}개 사용 · ${CHGST[row.key]} +${gain} (${gain===tb[2]?'크게':gain===tb[1]?'보통':'조금'} 올랐다)`)}}
+    if(fx.betaAsk)ch.betaAsk=1;if(fx.betaKeep)ch.betaDue=1;if(fx.betaGone)ch.betaGone=1;
+    if(fx.betaRest){const g_=Math.min(ch.stats.maxHp-ch.hp,Math.round(ch.stats.maxHp*CFG.beta.rest));if(g_>0){ch.hp+=g_;chips.push(`숨을 골랐다 · HP +${g_}`)}}
     if(fx.infCentury){const K=CFG.infinite.century;jr(ch,'century',{n:fx.infCentury});(ch.infCent=ch.infCent||[]).push(fx.infCentury);addStats(ch.stats,{atk:K.atk,eva:K.eva,spd:K.spd,maxHp:K.maxHp});ch.hp+=K.maxHp;ch.infBoost=(ch.infBoost||0)+1;chips.push(`${fx.infCentury*K.every}살 · 공격 +${K.atk} · 회피 +${K.eva} · 속도 +${K.spd} · 최대 HP +${K.maxHp} · 주는 피해 +${Math.round(K.dmg*100*ch.infBoost)}% · 적의 공격 피해 +${Math.round(K.enemyDmg*100*ch.infBoost)}% (누적)`)}
     if(fx.famGrief){const GF=CFG.infinite.grief;ch.famLoss=(ch.famLoss||0)+1;addStats(ch.stats,{atk:GF.atk,maxHp:GF.maxHp});ch.hp=Math.min(ch.stats.maxHp,ch.hp+GF.maxHp);chips.push(`슬픔이 몸에 굳었다 · 공격 +${GF.atk} · 최대 HP +${GF.maxHp} · 주는 피해 +${Math.round(GF.dmg*100*ch.famLoss)}% (누적)`)}
     if(fx.famBind&&ch.bond){const w=fx.famBind.who,tg=w==='s'?ch.bond:(ch.bond.kids||[]).find(k=>k.n===w),nm=w==='s'?ch.bond.name:w;
@@ -3967,7 +4020,35 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function rollGears(ch,dr,C,chips){
     for(const g of dr.gears||[]){if(dr.ego&&ch.distForm)continue;const auxH=/^aux_[hb]_/.test(g.id||''),pityOn=auxH&&dr.gearChance!=null;if(dr.gearChance!=null&&d(100)>dr.gearChance+(ch.stats.gearUp||0)+(pityOn?Math.min(CFG.pity.max,CFG.pity.step*(pity.miss[C.id]||0)):0)){if(pityOn){pity.miss[C.id]=(pity.miss[C.id]||0)+1;pityFn&&pityFn(pity)}continue}if(auxH){delete pity.miss[C.id];if(!pity.got.includes(g.id))pity.got.push(g.id);pityFn&&pityFn(pity)}offerGear(ch,Object.assign({grade:5},g));chips.push(`전리품 ${g.slot==='armor'?'방어구':'장비'} · ${g.n} (${g.e}) · 장착할지 고른다`)}
   }
-  function winRewards(G,C){const r=winRewards0(G,C);if(r&&Array.isArray(r.chips)){const i=r.chips.findIndex(c=>String(c).startsWith('인연 도시락'));if(i>=0&&i<r.chips.length-1)r.chips.push(r.chips.splice(i,1)[0])}return r}
+  /* ===== 무한 모드-베타: 1000살 엔딩 뒤, 해가 흐르지 않고 죽을 때까지 전투만 이어진다 ===== */
+  const betaFoes=()=>{const out=[];for(const id of [...(D.hiddenBosses||[]).map(h=>h.id),CFG.endless.finalFirst,CFG.endless.finalNext]){const e=D.enemies[id];if(e&&!out.includes(id)&&!(e.passive&&e.passive.id==='trial'))out.push(id)}return out};
+  function betaStart(G){const ch=G.ch;ch.beta=1;ch.betaN=0;ch.betaDue=0;ch.betaRecent=[];ch.hp=ch.stats.maxHp;return true}
+  function betaReward(ch){const B=CFG.beta,Lm=CFG.infinite.limit,m=ch.colorDone?Lm.traitMul:1,pct=x=>Math.round(x*m*1000)/10;
+    const L=[{l:'공세를 벼린다',h:`공격 +${pct(Lm.atkPct)}% (영구)`,ok:{t:'휘두르는 팔이 한결 무거워졌다.',fx:{limit:'atk',x:1}}},
+      {l:'맹공을 익힌다',h:`주는 피해 +${pct(Lm.dmgPct)}% (영구)`,ok:{t:'맞는 쪽이 먼저 물러서는 것이 느껴진다.',fx:{limit:'dmg',x:1}}},
+      {l:'일격을 벼린다',h:`적중 시 상대에게 추가 피해 (내 최대 HP의 ${pct(Lm.strikePct)}%) (영구)`,ok:{t:'몸 전체의 무게가 한 번의 타격에 실린다.',fx:{limit:'strike',x:1}}}];
+    L.splice(d(3)-1,1);
+    L.push({l:'숨을 고른다',h:`HP를 최대 HP의 ${Math.round(B.rest*100)}%만큼 회복`,ok:{t:'어긋난 자리에 잠시 주저앉았다. 다음 것이 오기 전까지만.',fx:{betaRest:1}}});
+    if(B.letgo)L.push({l:'정신을 온전히 놓아준다',h:'여기서 끝낸다 · 한 번 더 묻는다',letgo:true,ok:{t:'붙잡고 있던 것이 손끝에서 조금 느슨해진다.',fx:{betaAsk:1}}});
+    return {beta:true,t:`떠도는 것의 몫 · ${ch.betaN||0}번째`,x:'쓰러진 것이 흩어지고, 어긋난 자리에 남은 것이 몸으로 스며든다. 다음 세상이 벌써 가까이 와 있다.',c:L}}
+  function betaStep(G){const ch=G.ch,B=CFG.beta;
+    if(ch.betaGone)return {type:'end',win:false,cause:'letgo'};
+    if(ch.betaAsk){ch.betaAsk=0;return {type:'event',ev:{beta:true,t:'정신을 놓아준다',x:'마지막까지 붙잡고 있던 것이 손끝에 걸려 있다. 놓으면 무기를 쥐는 법도, 싸우는 법도 함께 흘러내린다. 다시는 이 이름으로 돌아오지 못한다.',c:[
+      {l:'놓아준다',h:'이 판을 끝낸다 · 이 몸은 다른 세상의 불순물로 남는다',ok:{t:'손을 폈다. 이름도, 기억도, 무게도 어긋난 자리 너머로 흘러갔다.',fx:{betaGone:1}}},
+      {l:'아직 붙잡는다',h:'떠도는 것의 몫으로 돌아간다',ok:{t:'손가락에 다시 힘을 준다. 아직은 아니다.',fx:{betaKeep:1}}}]}}}
+    if(ch.betaDue){ch.betaDue=0;return {type:'event',ev:betaReward(ch)}}
+    const all=betaFoes(),rec=ch.betaRecent=ch.betaRecent||[];let pool=all.filter(x=>!rec.includes(x));if(!pool.length)pool=all;
+    const id=one(pool);rec.push(id);while(rec.length>Math.max(0,Math.min(B.recent||0,all.length-1)))rec.shift();
+    ch.echoFoe=id;return {type:'fight',enemy:id,enc:{hidden:true,echo:true,beta:true,label:`어긋난 자리 · ${(ch.betaN||0)+1}번째`}}}
+  function betaAfterWin(G,C,r){const ch=G.ch,B=CFG.beta;ch.betaN=(ch.betaN||0)+1;ch.betaDue=1;
+    const mh=ch.stats.maxHp,hp=Math.min(mh,Math.max(1,Math.min(C.P.hp,mh))+Math.round(mh*B.heal));ch.hp=hp;
+    if(r&&Array.isArray(r.chips))r.chips.push(`어긋난 자리 ${ch.betaN}번째를 넘겼다 · HP ${hp}/${mh}`)}
+  /* 베타의 승리: 카드·돈·경험치·등록 같은 평소 보상은 없다. 불순물의 조각(능력치만, 회복은 betaAfterWin이 정한다)과 다음 보상 선택만 남는다 */
+  function betaWin(G,C){const ch=G.ch,SH=CFG.infinite.shard,foe=D.enemies[C.id],chips=[];
+    ch.infShard=(ch.infShard||0)+1;addStats(ch.stats,{atk:SH.atk,maxHp:SH.maxHp});
+    chips.push(`${foe.n} · 흩어졌다`,`불순물의 조각 ${ch.infShard}개 · 공격 +${SH.atk} · 최대 HP +${SH.maxHp} · 주는 피해 +${(SH.dmg*100*ch.infShard).toFixed(1).replace(/\.0$/,'')}% (누적)`);
+    const r={chips,title:null,tlabel:null,newly:false,colorRoll:null,unlock:null,hidden:true,endText:null,last:false};betaAfterWin(G,C,r);return r}
+  function winRewards(G,C){if(G.ch.beta&&C.over==='win')return betaWin(G,C);const r=winRewards0(G,C);if(r&&Array.isArray(r.chips)){const i=r.chips.findIndex(c=>String(c).startsWith('인연 도시락'));if(i>=0&&i<r.chips.length-1)r.chips.push(r.chips.splice(i,1)[0])}return r}
   function winRewards0(G,C){
     const ch=G.ch,chips=[];
     bloodGain(ch,C,chips);
@@ -3990,7 +4071,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if((C.id==='claw'||C.id==='arbiter')&&!(ch.flags&&ch.flags.spouseAge)){(ch.flags=ch.flags||{}).spouseAge=1;if(ch.bond)ch.bond.risk=0;chips.push('발톱과 조율자 중 하나를 쓰러뜨렸다 · 배우자의 위험이 가라앉고, 이제 나이로 눈을 감는다')}
     if(ch.infinite&&C.id===CFG.endless.final)ch.infImp=(ch.infImp||1)+1;
     /* 불순물을 쓰러뜨릴 때마다 얻는 전용 강화: 조각이 몸에 남아 능력치와 주는 피해가 영구히 오르고, 상처가 한 번에 아문다 (모두에게 같은 회복 수단) */
-    if(ch.infinite&&(C.id===CFG.endless.final||C.echo)&&C.over!=='lose'){const SH=CFG.infinite.shard;if(C.echo){gainXp(ch,CFG.infinite.echoXp||3);chips.push(`불순물이 된 ${D.enemies[C.id].n} · 경험치 +${CFG.infinite.echoXp||3} (전리품은 없다)`)}ch.infShard=(ch.infShard||0)+1;const ex_=(!C.echo&&D.enemies[C.id].bonus&&D.enemies[C.id].bonus.fx)||{},ga_=SH.atk+(ex_.atk||0),gh_=SH.maxHp+(ex_.maxHp||0);if(!C.echo)C.bonusMerged=true;addStats(ch.stats,{atk:ga_,maxHp:gh_});const mh=ch.stats.maxHp,h0=ch.hp;ch.hp=Math.min(mh,ch.hp+gh_+Math.round(mh*SH.heal));chips.push(`불순물의 조각 ${ch.infShard}개 · 공격 +${ga_} · 최대 HP +${gh_} · 주는 피해 +${(SH.dmg*100*ch.infShard).toFixed(1).replace(/\.0$/,'')}% (누적)`+(ch.hp>h0?` · HP +${ch.hp-h0}`:''))}
+    if(ch.infinite&&(C.id===CFG.endless.final||C.echo)&&C.over!=='lose'){const SH=CFG.infinite.shard;if(C.echo){gainXp(ch,CFG.infinite.echoXp||3);chips.push(`불순물이 된 ${D.enemies[C.id].n} · 경험치 +${CFG.infinite.echoXp||3} (전리품은 없다)`)}ch.infShard=(ch.infShard||0)+1;const ex_=(!C.echo&&D.enemies[C.id].bonus&&D.enemies[C.id].bonus.fx)||{},ga_=SH.atk+(ex_.atk||0),gh_=SH.maxHp+(ex_.maxHp||0);if(!C.echo)C.bonusMerged=true;addStats(ch.stats,{atk:ga_,maxHp:gh_});const mh=ch.stats.maxHp,h0=ch.hp;ch.hp=Math.min(mh,ch.hp+gh_+Math.round(mh*SH.heal));if(C.E.ghost&&C.E.ghostKey!=null&&(CFG.infinite.ghost||{}).shard){const n_=CFG.infinite.ghost.shard;ch.infShard+=n_;addStats(ch.stats,{atk:SH.atk*n_,maxHp:SH.maxHp*n_});ch.ghostBeats=ch.ghostBeats||{};ch.ghostBeats[C.E.ghostKey]=(ch.ghostBeats[C.E.ghostKey]||0)+1;chips.push(`낯익은 불순물 · 불순물의 조각 +${n_} 더`)}chips.push(`불순물의 조각 ${ch.infShard}개 · 공격 +${ga_} · 최대 HP +${gh_} · 주는 피해 +${(SH.dmg*100*ch.infShard).toFixed(1).replace(/\.0$/,'')}% (누적)`+(ch.hp>h0?` · HP +${ch.hp-h0}`:''))}
     if(C.P&&C.P.sm){const SM=CFG.shinmang,g=gainMind(ch,SM.winMind);if(g)chips.push(`신(心)을 거둔다 · 정신력 +${g} (${ch.mind}/${mindMax(ch)})`)}
     /* 공방 해결사: 전투를 두 번 이길 때마다 재료용 장비를 하나 얻는다 (무한 모드는 5해마다 한 번) */
     if(isWs(ch)&&ch.ws){let give=false;
@@ -4000,7 +4081,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         (ch.stash=ch.stash||[]).push({id:'wsmat_'+sl,n:'재료용 '+nm,slot:sl,grade:3,price:200,e:'작업대에서 '+nm+' 칸에 녹이면 한 조각'});chips.push('재료용 '+nm+' · 보관함에 들어왔다')}}
     if(C.escort){const Z=CFG.escort,m=earn(ch,Z.money+Z.moneyPer*C.escort.lv);ch.money+=m;chips.push(`동행 의뢰 보수 · ${C.escort.name} · +${money(m)}`)}
     if(C.id==='kid_hunt'&&ch.bond){
-      if(ch.kidFoeSpouse){if(ch.bond.st==='married'){ch.bond.st='lost';chips.push(kf(bondTx(ch).hunt.winSpouse,ch.bond.name))}}
+      if(ch.kidFoeSpouse){if(ch.bond.st==='married'){ch.bond.st='lost';ch.bond.wed=1;chips.push(kf(bondTx(ch).hunt.winSpouse,ch.bond.name))}}
       else{const kk=(ch.bond.kids||[]).find(k=>k.n===ch.kidFoe&&!k.dead);if(kk){kk.dead=true;kk.dieYear=ch.year||0;chips.push(kf(bondTx(ch).hunt.win,kk.n))}}
       /* 가족을 직접 쓰러뜨린 충격: 최대 정신력이 영구히 크게 줄고 정신력도 같이 떨어진다 (뒤틀린 동안은 정신력이 쓰이지 않지만, 기록과 안정 뒤를 위해 남긴다) */
       {const hm=BD.hunt.mind;ch.stats.mindMax=(ch.stats.mindMax||0)-hm;ch.mind=Math.max(1,Math.min(ch.mind-hm,mindMax(ch)));chips.push(`가족을 쓰러뜨렸다 · 최대 정신력 −${hm} (영구) · 정신력 ${ch.mind}`);chips.push('뒤틀린 몸에는 정신력이 쓰이지 않는다 (안정화된 뒤에도 돌아오지 않고, 숫자만 기록으로 남는다)')}}
@@ -4145,6 +4226,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 혈찬 회복: 5스택마다 CFG.hyeolchan.heal (총량 제한 없음) */
   const hcHeal=X=>Math.max(0,Math.min(CFG.hyeolchan.heal,X.maxHp-X.hp));
   /* 균열에 나타날 수 있는 히든 보스: 조건과 상관없이 나타나지만, 이기는 것이 아니라 버티는 시험(trial)이나 noRift 표시가 있는 보스는 뺀다 */
+  /* 기세가 붙는 라운드: 불순물의 조각을 모을수록 일찍 붙는다 (잘 큰 캐릭터일수록 전투가 짧아진다) */
+  const surgeRound=ch=>{const SG=CFG.infinite.surge;return SG.shardPer?Math.max(SG.minRound||0,SG.round-Math.floor((ch.infShard||0)/SG.shardPer)):SG.round};
   const riftBosses=()=>{const seen=new Set();return (D.hiddenBosses||[]).filter(h=>{const e=D.enemies[h.id];if(!e||h.noRift||(e.passive&&e.passive.id==='trial')||seen.has(h.id))return false;seen.add(h.id);return true})};
   /* 무한 모드 성장 요약: 가방에 항상 보여 준다 (적용되는 수치를 눈으로 확인할 수 있게) */
   function infGrowth(ch){
@@ -4155,7 +4238,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(ch.infBoost)rows.push(['받는 피해',`+${pc(ch.infBoost*IL.century.enemyDmg)}`,'백 해마다 적의 공격도 함께 강해진다']);
     if(ch.pact){const K=IL.pact;for(const x of [...K.cons,...K.buffs]){const c=ch.pact[x.id];if(c)rows.push([(K.cons.includes(x)?'제약 · ':'버프 · ')+x.n,`${c}/${K.cap}번`,x.e+' (한 번마다)'])}}
     const cut=infEvaCut(ch);if(cut>0)rows.push(['무한 회피 감소',`−${cut}`,'해가 갈수록 회피가 깎인다 · 가진 회피의 절반은 남는다']);
-    const SG=IL.surge;if(SG&&(ch.year||0)>=SG.year)rows.push(['기세',`${SG.round}라운드 이후`,`전투가 ${SG.round}라운드를 넘기면 라운드마다 주는 피해 ×${SG.per}`]);
+    const SG=IL.surge;if(SG&&(ch.year||0)>=SG.year){const sr_=surgeRound(ch);rows.push(['기세',`${sr_}라운드 이후`,`전투가 ${sr_}라운드를 넘기면 라운드마다 주는 피해 ×${SG.per}`+(SG.shardPer?` · 불순물의 조각 ${SG.shardPer}개마다 1라운드 일찍 (가장 이르게는 ${SG.minRound}라운드)`:'')])}
     if(IL.legacyNeed){const t=ch.legacyTier||0;rows.push(['연륜',`${t}/${IL.legacyMax}단계`,`최고 직위에 오른 뒤 전공이 연륜으로 쌓인다 · 단계마다 ${({atk:'공격',eva:'회피',spd:'속도'})[ch.dom]||'최대 HP(+4)'} +1 · 다음 단계까지 ${ch.legacyPts||0}/${IL.legacyNeed}`])}
     return rows
   }
@@ -4197,7 +4280,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const E=mkEnt({uid:'E',name:(ch.rt&&ch.rt.guestFoe===id&&ch.rt.guestName)?`${ch.rt.guestName} · ${e.n}`:e.names&&e.names.length?`${e.n} · ${(D.namePool&&d(2)===1?one(D.namePool):one(e.names))}`:e.n,color:e.color,hp:Math.round(ehh*((ch.infinite&&lakeOn(ch)&&/^lake_/.test(id)&&!e.hidden&&e.tier!=='boss')?CFG.lake.infMob.hp:1)),maxHp:Math.round(ehh*((ch.infinite&&lakeOn(ch)&&/^lake_/.test(id)&&!e.hidden&&e.tier!=='boss')?CFG.lake.infMob.hp:1)),atk:Math.max(1,((ch.infinite&&lakeOn(ch)&&/^lake_/.test(id)&&!e.hidden&&e.tier!=='boss')?CFG.lake.infMob.atk:0)+e.atk+up+xa+CFG.infinite.impAtk*IM_+CFG.infinite.atkGrow*SI_+Math.round((hd&&hd.atk||0)*(EZ?EZ.bossHard:1))-(EZ?EZ.atkMinus:0))+(nm?nm.atk:0)+(tr?tr.atk:0)+(ch.hard?CFG.hard.atk:0),eva:e.eva+up+Math.round(CFG.infinite.evaGrow*SI_)+Math.round((hd&&hd.eva||0)*(EZ?EZ.bossHard:1))+(ch.hard?CFG.hard.eva:0),spd:e.spd,deck:e.deck,isP:false,passive:e.passive&&e.passive.id==='lockledger'&&ch.infinite?null:e.passive||null,herm:(e.passive&&e.passive.id==='hermes')?{n:0,wait:false}:null,aug:!!e.aug,hyeolchan:!!e.hyeolchan,trait:e.trait||null,kali:e.kali||null,ul:e.ul||null,middle:!!(e.passive&&e.passive.id==='brother'),revMul:e.passive&&e.passive.id==='brother'?e.passive.mul:0});
     /* 무한 모드에서도 적의 회피는 enemyMax에서 멈춘다. 공격(명중)도 enemyMax에서 멈추지만, 균열을 닫은(균열 엔딩을 본) 뒤에는 균열 피해가 없어지므로 atkMax까지 올라 플레이어 회피가 아무리 높아도 결국 맞게 한다 */
     if(P.auxFoeSink)E.sink=(E.sink||0)+P.auxFoeSink;
-    E.atk+=Math.floor(infYears(ch)/CFG.infinite.atkEvery);E.atk=Math.min(E.atk,CFG.infinite.atkCap||(ch.outSeen&&ch.outSeen.seal?(CFG.infinite.atkMax||CFG.infinite.enemyMax):CFG.infinite.enemyMax));E.eva=Math.max(0,Math.min(E.eva,CFG.infinite.enemyMax)-Math.floor(infYears(ch)*CFG.infinite.evaDown));
+    E.atk+=Math.floor(infYears(ch)/CFG.infinite.atkEvery);E.atk=Math.min(E.atk,CFG.infinite.atkCap||(ch.outSeen&&ch.outSeen.seal?(CFG.infinite.atkMax||CFG.infinite.enemyMax):CFG.infinite.enemyMax));E.eva=Math.max(0,Math.min(E.eva,CFG.infinite.enemyMax)-Math.floor(infYears(ch)*CFG.infinite.evaDown));if(ch.beta)E.atk+=Math.floor((ch.betaN||0)*(CFG.beta.hit||0));
     if(ch.hard&&ch.infinite&&id===X_.final){const m=CFG.hard.impStat;E.atk=Math.round(E.atk*m);E.eva=Math.round(E.eva*m);E.spd=Math.round((E.spd||0)*m)}   // 하드의 불순물은 능력치(공격·회피·속도)도 1.5배
     /* 급수 부족 보정: 히든 보스 규칙에 penalty가 있고 fullRank보다 급수가 낮으면 내 명중·회피가 깎인다 */
     const rule=(D.hiddenBosses||[]).find(h=>h.id===id),pen=rule&&rule.penalty;
@@ -4208,17 +4291,20 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(pen&&!rankMet(ch,pen.fullRank)){P.atk+=pen.atk||0;P.eva+=pen.eva||0;penalty=pen}
     /* 홍루: 홍루를 따르는 흑수들. 내 부하 두 사람은 빠진다 */
     /* 1000해를 넘긴 캐릭터가 이름 없는 불순물이 되어 돌아온다: 그 캐릭터가 쓰던 덱으로 싸운다 */
-    if(id==='impurity'){const gh=ghostOf(ch);if(gh){
+    if(id==='impurity'){const GC_=CFG.infinite.ghost||{},gh=(lastImp||!GC_.chance||rng()<GC_.chance)?ghostOf(ch):null;if(gh){
       /* 1000살 직전의 마지막 불순물: 불순물 자신의 카드와 능력치 그대로(하드 최종 체력 포함), 카드 이름만 기록된 과거의 나가 쓰던 대표 카드 이름으로 바뀐다. 효과·무기·방어구는 쓰지 않는다 */
       if(lastImp&&CFG.infinite.ghostBoss){const sc=c=>{const k=D.cards[c];return ((k.dice||0)+(k.b||0))*(k.hits||1)},nm=(gh.deck||[]).filter(c=>D.cards[c]).sort((a,b)=>sc(b)-sc(a)).map(c=>D.cards[c].n);
         if(nm.length>=3){if(CFG.infinite.ghostBonus){E.atk+=CFG.infinite.ghostBonus;E.eva+=CFG.infinite.ghostBonus}const seen=new Map();E.deck=(E.deck||[]).map(cid=>{const o=D.cards[cid];if(!o)return cid;if(seen.has(cid))return seen.get(cid);const gid='ghost_'+seen.size,cl=Object.assign({},o,{n:nm[seen.size%nm.length]});D.cards[gid]=cl;cardId.set(cl,gid);seen.set(cid,gid);return gid});E.ghostBoss=true}}
       else{const one=ghostCard(gh.deck);E.deck=(E.deck||[]).concat(one?[one]:[])}
-      E.ghost=true;E.name+=' · '+(gh.name||T.you)}}
+      E.ghost=true;E.ghostKey=gh.key||gh.name||'';E.name+=' · '+(gh.name||T.you);
+      /* 정신을 놓아 무기 쓰는 법을 잊었지만, 쓰러뜨려도 다시 일어난다: 다른 판들에서 격퇴된 횟수만큼 체력·공격이 오른다 */
+      {const bt=Math.min(GC_.beatMax||0,gh.beat||0);if(bt){const m=1+bt*(GC_.hp||0);E.maxHp=Math.round(E.maxHp*m);E.hp=E.maxHp;E.atk+=bt*(GC_.atk||0)}E.ghostBeat=gh.beat||0}}}
     if(e.zodiac10){const own=hwHave(ch);E.zChain=ZKEYS.filter(k=>!own.slice(0,2).includes(k));E.zExtra=Math.min(CFG.hw.zExtraMax,Math.max(0,own.length-CFG.hw.zExtraFrom));E.deck=['z_'+E.zChain[0]]}
     if(e.hwKamo){const n=hwHave(ch).length,cut=Math.min(CFG.hw.kamoCutMax,Math.max(0,n-3)*CFG.hw.kamoCut);E.maxHp=Math.round(E.maxHp*(1-cut));E.hp=E.maxHp}
     /* 히든 보스: 체력이 너무 낮으면 최소치까지 채운 상태로 시작 */
     let hpNote=null;
     if(P.laev==='open'){P.flame=1}
+    P.laevA=!!(P.isP&&ch.laevA&&P.laev);   /* 길 A(봉인된 레바테인): 전용 카드가 해방 단계에 따라 강해지고, 완전 해방에서 필살기가 열린다 */
     /* 공방 해결사의 유물: 공방 무기에 깃든 효과 */
     if(P.isP&&ch.wsRelic&&isWs(ch)){P.wsRelic=ch.wsRelic;if(ch.wsRelic.laev){P.wsFlame=true;P.burnHit=Math.max(P.burnHit||0,CFG.wsRelic.laev.hit)}if(ch.wsRelic.odin){P.runes=0;P.eva+=CFG.wsRelic.odin.eva}if(ch.wsRelic.gungnir)P.gunRes=CFG.wsRelic.gungnir.start}
     if(e.hidden&&P.hp<Math.min(CFG.hidden.minHp,P.maxHp)){const t=Math.min(CFG.hidden.minHp,P.maxHp);hpNote=`불길한 예감에 숨을 고른다 · HP ${P.hp} → ${t}`;P.hp=t;ch.hp=t}
@@ -4269,7 +4355,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const C={ch,P,E,id,echo,ally,allyFirst,penalty,duel:assocOf(ch)===CFG.duel.org?CFG.duel.dmg:0,round:0,log:[],cur:[],evs:[],logBefore:0,over:null,order:[],quiet:!!quiet,mindNote};
     C.crew=ch.lake&&ch.lake.crew?ch.lake.crew.map(m=>({role:m.role,n:m.n,die:m.die})):[];
     {const nv=C.crew.filter(m=>m.role==='navigator').length;if(nv&&C.P)C.P.eva+=CFG.lake.navEva*nv}
-    {const R=ch.rs=ch.rs||{};RS_=R;let hv=P.hp;Object.defineProperty(P,'hp',{get(){return hv},set(v){if(v>hv)R.heal=(R.heal||0)+(v-hv);hv=v},enumerable:true,configurable:true})}
+    {const R=ch.rs=ch.rs||{};RS_=R;let hv=P.hp;const W_=ch.beta&&CFG.beta&&CFG.beta.wound||0,h0_=hv;let lost_=0;   /* 무한 모드-베타: 이 전투에서 잃은 체력의 wound만큼은 전투 안에서 되찾을 수 없다(불순물이 된 몸은 잘 아물지 않는다) */
+      Object.defineProperty(P,'hp',{get(){return hv},set(v){if(W_){if(v<hv)lost_+=hv-v;else if(v>hv)v=Math.max(hv,Math.min(v,Math.round(h0_-lost_*W_)))}if(v>hv)R.heal=(R.heal||0)+(v-hv);hv=v},enumerable:true,configurable:true})}
     {const fl=ch.flags||{};if(fl.escortNext){fl.escortNext=0;if(ch.bond&&ch.bond.st==='married')C.escort={name:ch.bond.name,kind:escortKind(ch.bond.route),lv:spouseLevel(ch.bond,ch.year||0)}}}
     activeC=C;
     if(ch.mindDead&&!ch.ego&&!ch.distForm)mindBreak(C);
@@ -4326,6 +4413,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     {const cdOk=id=>!((D.cards[id].cd||D.cards[id].cdSpent||0)&&((C.cdUntil||{})[id]||0)>C.round),dk=P.deck.filter(id=>!(D.cards[id].once&&(C.onceUsed||[]).includes(id))&&cdOk(id));P.hand=sample(dk.length?dk:P.deck,CFG.hand)}
     if(P.form)P.hand=P.hand.map(id=>formId(id,P.form));
     if(P.pres&&P.charge>=CFG.sis.noir.preserve.cap){const SP=CFG.sis.noir.preserve.special;P.hand=P.hand.map(id=>SP[id]||id)}   /* 보존 100: 지정 카드가 결정타 카드로 바뀐다 */
+    if(P.laevA&&P.laevF>=1){P.hand=P.hand.map(id=>id==='lvA_8'?'lvA_u':id)}   /* 길 A 완전 해방: 즉결 처형 스탬핑이 필살기 「즉결처형 [레바테인]」으로 바뀐다 */
     if(P.handPlusNext){const dk=P.deck.filter(id=>!(D.cards[id].once&&(C.onceUsed||[]).includes(id))),ex=sample(dk.length?dk:P.deck,P.handPlusNext);P.hand=P.hand.concat(ex);P.handPlusNext=0}
     if(P.furiosoNext){P.hand.push('x_furioso');P.furiosoNext=false}
     if(P.furiosoBm){P.hand.push('bm_furioso');P.furiosoBm=false}
@@ -4465,7 +4553,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return best.sort((a,b)=>(D.cards[P.hand[b]].t==='def')-(D.cards[P.hand[a]].t==='def')||score(D.cards[P.hand[b]])-score(D.cards[P.hand[a]]));
   }
   /* 적의 카드 선택. 방어 카드는 CFG.enemyGuard.chance% 확률로만 손에 남기고, 직전 라운드에 썼으면 이번엔 쓰지 않는다 */
-  const cardId=new Map(Object.entries(D.cards).map(([k,v])=>[v,k]));
+  const cardId=new Map(Object.entries(D.cards).map(([k,v])=>[v,k])),LVAM=new Set(['lvA_1','lvA_2','lvA_3','lvA_4','lvA_6','lvA_7','lvA_8','lvA_u']);  /* 레바테인 A 단계 배율 대상(카드 id 기준, 카드 필드 없음) */
   function aiPlan(C){
     const G_=CFG.enemyGuard,E=C.E;
     /* 연계 카드: 직전 라운드에 쓴 카드가 다음 카드를 열면 그 카드 하나만 낸다 (빛 무시) */
@@ -4505,7 +4593,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   }
   function laevCount(A,n,L){
     const C=activeC;if(!C||!A.laev||!A.isP||A.laevF>=1)return;
-    const ch=C.ch,S=CFG.laev.stages;ch.laevN=(ch.laevN||0)+n;
+    const ch=C.ch,S=CFG.laev.stages;ch.laevN=(ch.laevN||0)+n*(A.laevA&&CFG.laevO?CFG.laevO.A.countMul:1);
     let k=-1;for(let i=0;i<S.length;i++)if(ch.laevN>=S[i].at)k=i;
     const cur=A.laevF>=0.5?1:A.laevF>=0.25?0:-1;
     if(k>cur){const st=S[k],g=st.f>=1?Object.assign({id:'laev',grade:5},D.relics.laev.open):laevGear(st),old=ch.gear.weapon;
@@ -4535,6 +4623,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       let cap_=k==='breath'?bcap(X):k==='charge'?X.chargeCap:k==='burn'?Math.round(CFG.burn.max*((to!=='s'&&A.wx&&A.wx.burnCap)||1)):k==='melody'?CFG.melody.cap:k==='ink'?CFG.ink.cap+(A.wx&&A.wx.inkCap||0):k==='rupture'?CFG.rupture.max:k==='nail'?CFG.nail.cap:k==='tremor'?CFG.tremor.cap:k==='harpoon'?CFG.harpoon.cap:k==='bleed'?bleedCap(X):CFG.stackCap,b4_=X[k]||0;
       if(to!=='s'&&A.kwCapUp&&A.kwCapUp[k])cap_+=A.kwCapUp[k];
       X[k]=Math.min(cap_,b4_+n);
+      if(k==='flame'&&to!=='s'&&A.isP&&A.laev&&A.laevA)laevCount(A,X[k]-b4_,L);   /* 카드로 건 붉은 화염도 레바테인 해방 횟수에 센다(길 A) */
       {const R_=RS_;const gn_=X[k]-b4_;if(R_&&gn_>0){if(A.isP){if(to==='s')R_.buff=(R_.buff||0)+gn_;else R_.debuff=(R_.debuff||0)+gn_}else if(X.isP&&to!=='s')R_.debuffTaken=(R_.debuffTaken||0)+gn_}}
       L('kw',`  ${X.name}에게 ${k==='charge'&&X.rouge?'혈맥':k==='charge'&&X.pres?'보존':D.keywords[k].n} +${n} (지금 ${X[k]}/${cap_}${b4_+n>cap_?` · 최대치라 실제 +${X[k]-b4_}`:''})`);
       if(k==='bleed'&&to!=='s'&&A.kuro)addCloud(A,L);
@@ -4605,7 +4694,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       const acA=A.wx&&A.wx.accel?(A.accel||0)*A.wx.accel.hit:0,acB=B.wx&&B.wx.accel?(B.accel||0)*B.wx.accel.eva:0;
       const trH=(A.trait==='bloodscent'&&B.bleed>0?15:0)+((A.trait==='enrage'||A.trait==='bride')&&A.hp<=A.maxHp/2?15:0)+(A.trait==='famine'&&A.p2?10:0),trE=B.trait==='coward'&&B.hp<=B.maxHp/2?20:0;
       const exH=(c.execHit&&(B.disp||0)>0?c.execHit:0)+trH;if(exH)pnote+=` 처분 표식 명중+${exH}`;
-      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(rk?rk.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
+      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(LVAM.has(cardId.get(c))&&A.laevA?[0,3,5,8][A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0]:0)+(rk?rk.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
       if(A.sm&&A.sm.rings)am+=A.sm.rings*CFG.shinmang.ringHit;
       if(A.cb&&A.cb.k==='hit'&&A.hp>=A.maxHp*CFG.colorBuff.hpMin)am+=A.cb.v;
       if(B.cb&&B.cb.k==='eva'&&B.hp>=B.maxHp*CFG.colorBuff.hpMin)dm+=B.cb.v;
@@ -4678,6 +4767,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         if(c.spdFinal&&A.spd>B.spd)dmg+=c.spdFinal*nr;
         if(c.lowHpB&&A.hp<A.maxHp*0.5)dmg+=c.lowHpB*nr;
         if(c.burnDmg)dmg=Math.floor(dmg*(1+Math.min(0.3,(B.burn||0)*c.burnDmg/100)));
+        if(LVAM.has(cardId.get(c))&&A.laevA){const si_=A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0,m_=[1,1.25,1.5,2][si_];if(m_>1){dmg=Math.floor(dmg*m_);L('kw',`  ${A.name} · 봉인된 레바테인 ${['봉인','1단계','2단계','완전 해방'][si_]} · 피해 ×${m_}`)}}
         if(c.ruptBreath&&(B.rupture||0)>=5){A.breath=Math.min(bcap(A),(A.breath||0)+c.ruptBreath);L('kw',`  ${A.name} · ${c.n} · 파열 5 이상 · 호흡 +${c.ruptBreath}`)}}
       /* 인연과 함께 싸우는 보스: 배우자가 같은 공격을 같이 굴린다. 피해 주사위 합 = (본인 + 배우자)의 ¾씩 */
       let spR=null;
@@ -4802,6 +4892,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(c.verdict){const x=Math.floor((B.maxHp-B.hp)/10);dmg=Math.max(dmg,rawDmg)+x;note+=` 처형 · 방어·감소 무시 · 잃은 체력 ${B.maxHp-B.hp} → 고정 +${x}`}
       if(C.ch.infinite&&dmg>0&&(A.escN||0)>0&&!(B.middle&&B.isP)){const IF_=CFG.infinite,m=B.isP?Math.min(IF_.escMaxP,Math.pow(1+IF_.escPerP,A.escN)):Math.min(IF_.escMaxE,Math.pow(1+IF_.escPerE,A.escN));dmg=Math.round(dmg*m);note+=` 몰아침 ×${m.toFixed(1)}`}
       if(C.ch.infinite&&!A.isP&&B.isP&&dmg>0&&C.id===CFG.endless.final&&CFG.infinite.impDmgMul!=null&&CFG.infinite.impDmgMul!==1){dmg=Math.max(1,Math.round(dmg*CFG.infinite.impDmgMul))}
+      if(C.ch.beta&&!A.isP&&B.isP&&dmg>0){const BT=CFG.beta,r0=Math.max(BT.clock.min,surgeRound(C.ch)-BT.clock.lead),m=BT.base*Math.pow(1+BT.step,C.ch.betaN||0)*(C.round>r0?Math.pow(BT.clock.per,C.round-r0):1);dmg=Math.round(dmg*m);note+=` 떠도는 것 ×${m>=1000?m.toExponential(1):m.toFixed(2)}`}
       if(C.ch.infinite&&!A.isP&&B.isP&&dmg>0&&C.ch.infBoost){const m=1+C.ch.infBoost*CFG.infinite.century.enemyDmg;dmg=Math.round(dmg*m);note+=` 어긋남 ×${m.toFixed(2)}`}
       if(C.ch.infinite&&C.ch.pact&&dmg>0){const ch_=C.ch;
         if(A.isP){let m=1;const fv=pactV(ch_,'first');if(fv&&!C.pactFirst){C.pactFirst=1;m+=fv}
@@ -4812,7 +4903,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       {const f_=C.ch.flags||{},md=C.ch.o&&C.ch.o.key==='blackmask'&&(C.id==='bm_pianist'||C.id==='black')?(f_.bm_void?'절망':f_.bm_keep?'불안':''):'';if(md&&dmg>0){const m=A.isP?CFG.bmMood.deal:B.isP?CFG.bmMood.take:1;if(m!==1){dmg=Math.round(dmg*m);note+=` ${md} ×${m}`}}}
       if(C.ch.bmRage&&A.isP&&dmg>0){const m=1+C.ch.bmRage*CFG.bmVoid.ragePer;dmg=Math.round(dmg*m);note+=` 분노 ×${m.toFixed(2)}`}
       if(C.ch.infinite&&A.isP&&dmg>0&&(C.ch.infBoost||C.ch.infShard||C.ch.famLoss||C.ch.limDmg)){const m=1+(C.ch.limDmg||0)+(C.ch.infBoost||0)*CFG.infinite.century.dmg+(C.ch.infShard||0)*CFG.infinite.shard.dmg+(C.ch.famLoss||0)*CFG.infinite.grief.dmg;dmg=Math.round(dmg*m);note+=` 백 해 ×${m.toFixed(2)}`}
-      {const SG=CFG.infinite.surge;if(C.ch.infinite&&A.isP&&dmg>0&&SG&&(C.ch.year||0)>=SG.year&&C.round>SG.round){const m=Math.min(SG.max,Math.pow(SG.per,C.round-SG.round));dmg=Math.round(dmg*m);note+=` 기세 ×${m>=1000?m.toExponential(1):m.toFixed(1)}`}}
+      if(C.ch.beta&&A.isP&&dmg>0&&CFG.beta&&CFG.beta.dmg&&CFG.beta.dmg!==1){dmg=Math.round(dmg*CFG.beta.dmg);note+=` 불순물 ×${CFG.beta.dmg}`}
+      {const SG=CFG.infinite.surge,sr_=SG?surgeRound(C.ch):0;if(C.ch.infinite&&A.isP&&dmg>0&&SG&&(C.ch.year||0)>=SG.year&&C.round>sr_){const m=Math.min(SG.max,Math.pow(SG.per,C.round-sr_));dmg=Math.round(dmg*m);note+=` 기세 ×${m>=1000?m.toExponential(1):m.toFixed(1)}`}}
       if(B.shield>0&&!ig){const ab=Math.min(B.shield,dmg);B.shield-=ab;dmg-=ab;note+=` 보호막−${ab}`}else if(B.shield>0&&ig)note+=' 보호막 무시'
       if(A.passive&&A.passive.id==='lkPale'&&B.isP&&dmg>0){B.pale=(B.pale||0)+1;if(B.pale>=A.passive.at){B.pale=0;loseMind(C.ch,Math.ceil(A.passive.mind/(B.lk&&B.lk.pale?2:1)),t=>L('kw',`  ${A.name} · 창백화 · ${t}`))}else L('kw',`  ${A.name} · 창백화 ${B.pale}/${A.passive.at}`)}
       hpLoss(C,B,dmg,L);
@@ -5138,7 +5230,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
 
   const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
-    setPity,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
+    betaStart,betaFoes,setPity,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
     canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;

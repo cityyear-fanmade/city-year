@@ -60,7 +60,7 @@ export function localize(D){return lang==='ko'?D:localizeWith(D,dict)}
 /* 화면 글자 하나를 번역한다. 사전과 통째로 같으면 바로 바꾸고, 아니면 숫자·이름이 낀 문장 틀({0}, {1}…)과 맞춰 본다.
    틀에 맞으면 끼어 있던 값을 뽑아 일본어 틀에 다시 끼운다(값도 사전에 있으면 함께 번역) */
 let PAT=null,PATIDX=null,PATSHORT=[];const memo=new Map();
-const UNITS={ja:[[/(\d+)세/g,'$1歳'],[/(\d+)년차/g,'$1年目'],[/(\d+)살/g,'$1歳'],[/(\d+)번/g,'$1回'],[/(\d+)등급/g,'$1等級']],en:[[/(\d+)세/g,'age $1'],[/(\d+)년차/g,'Year $1'],[/(\d+)살/g,'age $1'],[/(\d+)번/g,'$1×'],[/(\d+)등급/g,'Rank $1']]};
+const UNITS={ja:[[/(\d+)세/g,'$1歳'],[/(\d+)년차/g,'$1年目'],[/(\d+)년(?!차)/g,'$1年'],[/(\d+)살/g,'$1歳'],[/(\d+)번/g,'$1回'],[/(\d+)등급/g,'$1等級'],[/(\d+)단계/g,'$1段階'],[/(\d+)장$/g,'$1枚'],[/(\d+)타(?![가-힣])/g,'$1打']],en:[[/(\d+)세/g,'age $1'],[/(\d+)년차/g,'Year $1'],[/(\d+)년(?!차)/g,'$1 yrs'],[/(\d+)살/g,'age $1'],[/(\d+)번/g,'$1×'],[/(\d+)등급/g,'Rank $1'],[/(\d+)단계/g,'Stage $1'],[/(\d+)장$/g,'×$1'],[/(\d+)타(?![가-힣])/g,'$1 hits']]};
 const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function buildPat(){
   PAT=[];
@@ -84,6 +84,8 @@ function trVal(v){
   if(dict[v])return dict[v];
   /* 값 전체가 틀에 맞으면(예: '다음 등급까지 성과 0/8') 먼저 통째로 번역한다 */
   if(/[가-힣]/.test(v)){const w=trText(v.trim());if(w)return w}
+  /* 엔딩 행적처럼 이름 뒤에 조사(은·는·을·를·이·가·과·와·으로·로)가 붙어 끼워진 값은 조사를 떼고 이름만 사전에서 찾는다 */
+  {const jm=/^([\s\S]+?)(으로|은|는|을|를|이|가|과|와|로)$/.exec(v.trim());if(jm&&dict[jm[1]])return dict[jm[1]]}
   let o=v;
   if(/[가-힣]/.test(o))o=o.split(/( · |·|, |\/| → | ~ |: )/).map((x,i)=>i%2?x:(dict[x]||(/[가-힣]/.test(x)&&trText(x.trim()))||x)).join('');
   for(const [r,t] of UNITS[lang]||[])o=o.replace(r,t);
@@ -94,6 +96,7 @@ function trText(s){
   if(!/[가-힣]/.test(s))return null;
   { const nm=/^(\d+\.\s+)([가-힣][\s\S]*)$/.exec(s); if(nm){const r=trText(nm[2]);if(r)return nm[1]+r} }   /* '1. 열두 번째 손님' 같은 번호 매긴 줄 */
   { const fm=/^(▾\s+)([가-힣][\s\S]*)$/.exec(s); if(fm){const r=trText(fm[2]);if(r)return fm[1]+r} }   /* 기록실 접는 칸 제목('▾ 칭호 · 최고 등급에 오른 횟수')의 머리 기호는 떼고 번역한다 */
+  { const xm=/^([가-힣][\s\S]*?) (×\d+)$/.exec(s); if(xm){const r=trText(xm[1]);if(r)return r+' '+xm[2]} }   /* 기록실 횟수('날개 직원 집안 ×1')는 이름만 번역하고 횟수는 붙여 둔다 */
   if(memo.has(s))return memo.get(s);
   if(!PAT)buildPat();
   memo.set(s,null);   /* 같은 글자가 값 안에서 다시 불려도 끝없이 돌지 않게 먼저 비워 둔다 */
@@ -101,12 +104,13 @@ function trText(s){
   for(const p of patCands(s)){
     if(!s.includes(p.lk))continue;
     const m=p.re.exec(s);if(!m)continue;
+    if(!p.k.includes('·')&&m.slice(1).some(x=>x&&x.includes(' · ')))continue;   /* 구분점이 없는 틀('출신 {0}')이 ' · '로 이어진 여러 조각을 통째로 삼키지 않게 한다. 조각별 번역으로 넘긴다 */
     out=p.v.replace(/\{(\d+)\}/g,(_,i)=>trVal(m[+i+1]));break;
   }
   /* 구분점(·)으로 이어 붙은 글자는 조각마다 따로 번역한다. 숫자 단독(5세)은 단위만 바꾼다 */
   if(!out){
     const ps=s.split(/(\([^()]*\)| · | ·|· |·|: | → )/);   // 괄호 묶음 (명중+1 · 피해+0) 은 한 덩어리로 맞춘다
-    if(ps.length>1){let any=false;const o=ps.map((x,i)=>{if(i%2){if(x[0]==='('&&/[가-힣]/.test(x)){const r=trText(x);if(r){any=true;return r}}return x}if(!/[가-힣]/.test(x))return x;const r=trText(x.trim())||(()=>{const u=trVal(x.trim());return u!==x.trim()?u:null})();if(r){any=true;return r}return x});if(any)out=o.join('')}
+    if(ps.length>1){let any=false;const o=ps.map((x,i)=>{if(i%2){if(x[0]==='('&&/[가-힣]/.test(x)){const r=trText(x);if(r){any=true;return r}}return x}if(!/[가-힣]/.test(x))return x;const r=trText(x.trim())||(()=>{const u=trVal(x.trim());return u!==x.trim()?u:null})();if(r){any=true;return x.match(/^\s*/)[0]+r+x.match(/\s*$/)[0]}return x});if(any)out=o.join('')}
     else{const u=trVal(s);if(u!==s)out=u}
     /* 글자를 이어 붙여 만든 문장은 띄어쓰기 자리에서 앞뒤로 나눠, 양쪽이 다 번역되면 이어 붙인다 */
     if(!out){const ws=s.split(' ');if(ws.length>1&&ws.length<=14)for(let k=1;k<ws.length&&!out;k++){const a=trText(ws.slice(0,k).join(' ')),b=trText(ws.slice(k).join(' '));if(a&&b)out=a+b}}
