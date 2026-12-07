@@ -1455,6 +1455,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(k==='start'){fl.giri=1;(ch.relics=ch.relics||[]).push('원한의 책 · 찢어낸 장부 세 장');chips.push('의리 순례 · 장부의 첫 이름을 찾아간다')}
       else if(k==='later'){ch.giriAt=(ch.year||0)+CFG.giri.gap;chips.push('원한의 책 · 몇 해 뒤에 다시 부른다')}
       else if(k==='obey'){fl.giriChoice=1;fl.giriObey=1;chips.push('형님의 징벌을 받아들인다')}
+      else if(k==='close'){fl.giriChoice=1;fl.giriDone=1;const T_='의리를 지킨 자';ch.titles=ch.titles||[];if(!ch.titles.includes(T_)){ch.titles.push(T_);(ch.titleLog=ch.titleLog||[]).push(T_)}addPts(ch,CFG.promo.gain.mid,chips);chips.push(`의리 순례를 마쳤다 · 칭호 ${T_}`)}
       else if(k==='rebel'){fl.giriChoice=1;fl.giriRebel=1;fl.giriTraitor=1;ch.titles=ch.titles||[];if(!ch.titles.includes('의리를 찢은 자')){ch.titles.push('의리를 찢은 자');(ch.titleLog=ch.titleLog||[]).push('의리를 찢은 자')}chips.push('장부를 찢었다 · 칭호 의리를 찢은 자 · 중지의 금기 · 이후 가족이 쫓아온다')}}
     if(fx.synRoute){const k=fx.synRoute,fl=ch.flags;
       if(k==='accept'){fl.thumbOffer=1;fl.thumbTurn=1;ch.purgeAt=(ch.year||0)+CFG.synRoute.purgeGap;const was=ch.aff.name;joinAff(ch,{type:'finger',from:'finger'},'엄지',chips);while((ch.fi??-1)<2){const st=fingerStep(ch);if(!st)break;chips.push(...st)}chips.push(`${was}의 패시브를 잃는다`)}
@@ -2537,9 +2538,15 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function giriRouteEvent(G){
     const ch=G.ch,y=G.year,R=D.giriRoute,Z=CFG.giri,fl=ch.flags;
     if(!R||ch.distForm||ch.job||!ch.aff||ch.aff.name!=='중지')return null;
+    /* 매를 맞기로 했지만 매질 전에 작은형님 이상으로 올랐으면 매질 없이 마지막 장만 받는다 */
+    if(fl.giriObey&&!fl.giriDone&&ch.fi>=2&&R.trialHi&&!(ch.beaten||[]).includes('pil_trial'))
+      return {t:R.trialHi.t,x:R.trialHi.x,c:[{l:R.trialHi.close,h:R.trialHi.closeH,ok:{t:R.trialHi.closeT,fx:{giri:'close'}}}]};
     if(fl.giri&&!fl.giriChoice&&(ch.beaten||[]).includes('pil2'))
-      return {t:R.trial.t,x:R.trial.x,c:[
-        {l:R.trial.obey,h:ch.fi>=2?R.trial.obeyHi:R.trial.obeyH,ok:{t:R.trial.obeyT,fx:{giri:'obey'}}},   /* 순례 중에 이미 작은형님 이상으로 올랐으면 승급 대신 서열 점수 */
+      /* 이미 작은형님 이상이면 맞는 시험(승급용) 없이 마지막 장만 받는다 */
+      return ch.fi>=2&&R.trialHi?{t:R.trialHi.t,x:R.trialHi.x,c:[
+        {l:R.trialHi.close,h:R.trialHi.closeH,ok:{t:R.trialHi.closeT,fx:{giri:'close'}}},
+        {l:R.trial.rebel,h:R.trial.rebelH,ok:{t:R.trial.rebelT,fx:{giri:'rebel'}}}]}:{t:R.trial.t,x:R.trial.x,c:[
+        {l:R.trial.obey,h:ch.fi>=2?R.trial.obeyHi:R.trial.obeyH,ok:{t:R.trial.obeyT,fx:{giri:'obey'}}},
         {l:R.trial.rebel,h:R.trial.rebelH,ok:{t:R.trial.rebelT,fx:{giri:'rebel'}}}]};
     if(!fl.giri&&ch.fi>=Z.fi&&ch.fi<=(Z.fi2||Z.fi)&&y>=(ch.giriAt||0)&&d(100)<=Z.chance)
       return {t:R.start.t,x:R.start.x,c:[
