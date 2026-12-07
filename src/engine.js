@@ -2135,8 +2135,20 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(!R.immortal&&!b.eternal&&(ageDie||d(1000)<=bondRisk(b,y,ch)*10))
         {const po=pvOffer(G,ch,b,null,B,ageDie);if(po)return po;const over=age(G)>100&&B.deathOld,GF=CFG.infinite.grief;
         return {t:B.deathT,x:bondFill(over?B.deathOld.x:R.lost,b),c:[{l:B.deathA,h:`최대 정신력 −${BD.lossMind} (영구) · 해마다 정신력 회복이 끊긴다`+(over?` · 슬픔이 몸에 굳는다 (공격 +${GF.atk} · 최대 HP +${GF.maxHp} · 주는 피해 +${Math.round(GF.dmg*100)}% 영구)`:''),ok:{t:bondFill(over?B.deathOld.at:B.deathAT,b),fx:over?{bondDeath:true,famGrief:1,bondDie:ageDie?'age':'risk'}:{bondDeath:true,bondDie:ageDie?'age':'risk'}}}]}}
+      /* 가족 계획: 결혼 kid.from년 뒤 한 번 묻는다 (아이를 바란다 / 둘이서 산다 / 나중에 정한다). 나중에 → plan.later년 뒤 다시, 둘이서 → plan.rethink년 뒤 한 번 마음을 묻는다. 이미 아이가 있는 저장본은 바란다로 본다 */
+      {const PL=BD.plan,P_=D.bond.plan;if(PL&&P_&&b.st==='married'){
+        if(!b.plan&&kids.length)b.plan='yes';
+        if(y-b.since>=KD.from&&(!b.plan||(b.plan==='later'&&y>=(b.planAt||0)))){
+          return {t:P_.t,x:bondFill(P_.x,b),c:[
+            {l:P_.yes,h:`이후 해마다 아이가 생길 수 있다 (최대 ${KD.max}명)`,ok:{t:bondFill(P_.yesT,b),fx:{famPlan:'yes'}}},
+            {l:P_.no,h:`아이는 생기지 않는다 · 최대 정신력 +${PL.mind} · 둘만의 사건이 온다`,ok:{t:bondFill(P_.noT,b),fx:{famPlan:'no'}}},
+            {l:P_.later,h:`${PL.later}년 뒤에 다시 이야기한다`,ok:{t:bondFill(P_.laterT,b),fx:{famPlan:'later'}}}]}}
+        if(b.plan==='no'&&!b.rethought&&y-(b.planY||y)>=PL.rethink){b.rethought=true;
+          return {t:P_.re.t,x:bondFill(P_.re.x,b),c:[
+            {l:P_.re.yes,h:`이후 해마다 아이가 생길 수 있다 (최대 ${KD.max}명)`,ok:{t:bondFill(P_.re.yesT,b),fx:{famPlan:'yes'}}},
+            {l:P_.re.no,h:'이대로 둘이서 산다 · 더 묻지 않는다',ok:{t:bondFill(P_.re.noT,b),fx:{}}}]}}}}
       const last=kids.length?kids[kids.length-1].born:-99;
-      if(y-b.since>=KD.from&&kids.length<KD.max&&y-last>=KD.gap&&d(100)<=KD.chance){
+      if(y-b.since>=KD.from&&(!BD.plan||b.plan==='yes')&&kids.length<KD.max&&y-last>=KD.gap&&d(100)<=KD.chance){
         const used=kids.map(k=>k.n),pool=B.kidNames.filter(n=>!used.includes(n)),nm=one(pool.length?pool:B.kidNames);
         return {t:B.kidBirth.t,x:B.kidBirth.x,c:[{l:B.kidBirth.a,h:`최대 정신력 +${KD.mind} · 아이는 당신과 함께 나이를 먹는다`,ok:{t:B.kidBirth.at,fx:{bondKid:nm}}}]};
       }
@@ -3925,6 +3937,10 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.bondGrand&&ch.bond){const kk=(ch.bond.kids||[]).find(k=>k.n===fx.bondGrand.k&&!k.grand);if(kk){kk.grand={n:fx.bondGrand.g,born:ch.year||0,race:kk.race||(ch.race==='hyeolgwi'?'hyeolgwi':'human')};chips.push(`손주가 태어났다 · ${fx.bondGrand.g}`)}}
     if(fx.bondCol&&ch.bond&&!ch.bond.col){const ci=one(D.colors.map((c,i)=>i).filter(i=>i!==ch.ci)),C_=D.colors[ci];ch.bond.col={adj:C_.adj,hex:C_.hex};ch.bondColPick=true;chips.push(`${ch.bond.name} · ${C_.adj} 특색`)}
     if(fx.bondKid&&ch.bond){const k_={n:fx.bondKid,born:ch.year||0,job:ch.bond.route==='librarian'?'librarian':one(D.bond.kidJobs.filter(j=>j.k!=='librarian')).k,told:false,race:((ch.o&&ch.o.race==='hyeolgwi')||spouseHy(ch,ch.bond)||(ch.race==='hyeolgwi'&&d(2)===1))?'hyeolgwi':'human'};(ch.bond.kids=ch.bond.kids||[]).push(k_);ch.stats.mindMax=(ch.stats.mindMax||0)+BD.kid.mind;gainMind(ch,BD.kid.mind);k_.pend=true;ch.kidPick=true;chips.push('아이가 태어났다 · 이름을 정한다');chips.push(`최대 정신력 +${BD.kid.mind}`)}
+    if(fx.famPlan&&ch.bond){const b_=ch.bond,PL=BD.plan;b_.plan=fx.famPlan;b_.planY=ch.year||0;
+      if(fx.famPlan==='later'){b_.planAt=(ch.year||0)+PL.later;chips.push(`가족 계획 · ${PL.later}년 뒤에 다시`)}
+      else if(fx.famPlan==='yes')chips.push('가족 계획 · 아이를 바란다');
+      else{ch.flags.famTwo=1;if(!b_.twoGiven){b_.twoGiven=true;ch.stats.mindMax=(ch.stats.mindMax||0)+PL.mind;gainMind(ch,PL.mind);chips.push(`가족 계획 · 둘이서 산다 · 최대 정신력 +${PL.mind}`)}else chips.push('가족 계획 · 둘이서 산다')}}
     if(fx.accel){ch.accelChoice=fx.accel;if(fx.accel==='yes'){ch.accelAge=Math.ceil(age(G)/CFG.accel.step)*CFG.accel.step;chips.push('시간이 빠르게 흐른다 · 가속')}else chips.push('시간은 평소대로 흐른다')}
     if(fx.limit){const Lm=CFG.infinite.limit,m=(ch.colorDone?Lm.traitMul:1)*(fx.x||1);
       if(fx.limit==='atk'){const g=Math.max(1,Math.round(ch.stats.atk*Lm.atkPct*m));ch.stats.atk+=g;chips.push(`한계 돌파 · 공격 +${g}`)}
