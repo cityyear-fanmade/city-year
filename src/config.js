@@ -199,7 +199,7 @@ export const CFG = {
     /* 소지는 서열이 아니라 모은 인·의·예·지 별 개수(0~4)로 올라간다 */
     '소지': [{dice: 0, b: 0, hit: 0}, {dice: 0, b: 1, hit: 3}, {dice: 1, b: 2, hit: 5}, {dice: 1, b: 4, hit: 7}, {dice: 2, b: 6, hit: 10}]},
   syn: {at: [8, 10],
-    '흑운회': {key: 'kuro', start: [1, 2, 3, 4], max: 5, reset: 2, die: 2, bleedPlus: 1, half: 0.5, counter: [0.3, 0.5, 0.7, 0.9]},
+    '흑운회': {key: 'kuro', start: [1, 2, 3, 4], max: 5, reset: 2, die: 2, bleedPlus: 1, half: 0.5, counter: [0.3, 0.5, 0.7, 0.9], boost: {start: 1, die: 1, reset: 1}},   // boost: 미네의 검술(히든 보스 미네 격파) · 시작 구름 +1 · 흑운 주사위마다 +1 더 · 흑운이 가라앉을 때 구름 +1
     '검계': {key: 'blade', cap: 30, decay: [2, 1, 1, 0], per: 3, crit: 1.25, critPer: 0.03, boostPer: 2, boostCrit: 1.5, burst: {at: 8, max: 20, per: [0.6, 0.8, 1, 1.2], every: 2}},
     '밤의 송곳': {key: 'awl', init: [0, 5, 10, 15], bleedHit: 10, mark: {cap: 10, per: 2, lead: 3, bleed: 1, decay: 0, burst: {at: 4, mul: [0, 0, 2, 3]}}}},
   /* 검지 지령 수행: 스택이 가득 찬 뒤 지령 카드를 every번 더 수행할 때마다 카드 수치(피해 · 회피 · 보호막) +1, 최대 max */
@@ -235,6 +235,8 @@ export const CFG = {
   bmElate: {max: 3, atk: 2, eva: 2, healPct: 0.1} /* 검은 가면 연기전쟁 연전의 고양감: 이길 때마다 스택(최대 max), 체력 healPct 회복, 다음 전투 공격·회피 스택당 +atk·+eva */,
   bmMood: {deal: 3, take: 1.5} /* 검은 가면: 피아니스트·검은 침묵과 싸울 때 절망(허무 루트)·불안(지킴 루트) — 주는 피해 ×deal, 받는 피해 ×take */,
   taboo: {execNail: 10, markAt: 3, nailAt: 3, execDmg: 8, execPer: 2, execHeal: 6} /* 금기사냥꾼 패시브: 금기 표식(표식 markAt개부터, 못 nailAt 이상인 적에게 표식 수만큼 추가 피해) · 집행(적의 못이 execNail에 닿는 순간 확정 일격 execDmg+표식×execPer, HP execHeal 회복, 라운드당 1회) */,
+  /* S사 날개(2026-12-06): 날개 입사에 성공하면 이 확률(%)로 S사의 서신이 함께 온다. 검계와 얽힌 사람(소속 이력 · 배신)은 받지 못한다 */
+  sCorp: {name: 'S사 날개', chance: 20},
   nWing: {name: 'N사 날개', atk: 2, eva: 2, spd: 2, augDmg: 3, fate: 10, eastNail: 3 /* 동부 출신은 운명과 함께 못도 적중마다 이만큼 건다(전에는 0) */, eastTitle: '금기사냥꾼', tbRank: 3 /* 금기사냥꾼은 해결사 3급으로 시작한다 */, tbBody: {maxHp: 30, atk: 3, spd: 1} /* N사 육체 시술(의체 아님)로 강화된 몸 */, brand: 1 /* 낙인: 금기 사냥팀에 들어가면 못 적중이 이만큼 더 강해진다 */},
   /* N사 날개 · 못(상대에게 쌓임, 최대 cap): 적중마다 hit(의체 적은 augHit). 3·4코스트 망치 카드가 못을 모두 흐트러짐으로 바꾼다 (nailBurst.mul배).
      흐트러짐: 단계(stages)마다 상대의 명중 −hit · 주는 피해 −dmg · 받는 피해 +take, 라운드 끝에 decay씩 줄고, stun(적 등급별) 이상이면 다음 라운드 기절 */
