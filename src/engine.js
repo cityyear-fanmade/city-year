@@ -291,6 +291,11 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const isN=ch=>!!ch.aff&&ch.aff.name===CFG.nWing.name;
   /* 장착이 막히는 까닭 (장비가 말없이 보관함으로 되돌아가던 것을 화면에 알린다): 공방 해결사의 전용 칸 · 뒤틀린 몸 · N사 날개 */
   const wsLock=(ch,item)=>{const old=ch.gear[item.slot];return !!(wsIs(old,item.slot)&&item.id!==old.id&&isWs(ch))};
+  /* 뒤틀림 잠금: 뒤틀려 있고 아직 안정되지 않은 몸만 장비·카드팩을 못 쓴다. 안정화된 몸과 시지프 백화점에서 뒤틀린 몸(처음부터 안정형, distStable)은 장비·카드팩을 쓴다.
+     정신력(???)·E.G.O·인연·가족·루트 같은 '뒤틀린 몸' 자체에 붙은 제한은 이것이 아니라 ch.distForm을 그대로 본다 */
+  const distLock=ch=>!!(ch&&ch.distForm&&!ch.distStable);
+  /* 뒤틀린 몸과 인연: 뒤틀린 뒤 인연·가족은 당신을 알아보지 못한다. 안정된 뒤 다시 찾아가 이어진 인연(bond.back)만 평소대로 돌아온다 */
+  const distApart=ch=>!!(ch&&ch.distForm&&!(ch.bond&&ch.bond.back));
   /* 칸마다 보여 줄 '착용 불가' 안내 (빈 문자열이면 문제없음) */
   const slotWhy=(ch,slot)=>(ch.distForm&&!ch.distStable)?'뒤틀린 몸 · 장비를 쥘 수 없다':wsLock(ch,{slot,id:''})?'공방 해결사 전용 장비 · 바꿀 수 없다 (산 장비는 재료로 녹인다)':(slot==='aug'&&isN(ch))?'N사 날개 · 의수는 쓰지 않는다 (의복·지팡이 등은 가능)':'';
   const equipWhy=(ch,item)=>(ch.distForm&&!ch.distStable)?'뒤틀린 몸 · 장비를 쥘 수 없다':(item.slot==='weapon'&&ch.o&&ch.o.herm&&item.id!=='w_herm')?'카두세우스-헤르메스 · 다른 무기는 쥘 수 없다 (보관한 히든 무기는 헤르메스의 강화가 된다)':(item.slot==='aug'&&isN(ch)&&(item.kind||'의수')==='의수')?'N사 날개 · 의체를 쓰지 않는다':(ch.gw&&ch.gw.proc&&!item.gw&&(item.slot==='weapon'||item.slot==='aug'))?'날개 시술 · 방어구 말고는 쥘 수 없다 (먹을 수 있다)':wsLock(ch,item)?'공방 해결사 · 전용 장비는 바꿀 수 없다':'';
@@ -499,6 +504,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* 예전 표기 'D6≥N'·'피해 주사위 최소 N'을 '1d6 최소치 N'으로: 이미 가진 장비·출생 설명도 새 표기로 */
     {const fix=o=>{if(o&&typeof o.e==='string'&&(o.e.includes('D6≥')||o.e.includes('피해 주사위 최소')))o.e=o.e.replace(/D6≥(\d+)/g,'1d6 최소치 $1').replace(/피해 주사위 최소/g,'1d6 최소치')};Object.values(ch.gear||{}).forEach(fix);(ch.stash||[]).forEach(fix);(ch.gearOffers||[]).forEach(fix);[ch.w,ch.t,ch.f,ch.o].forEach(fix)}
     if(ch.wtrain&&!(ch.aff&&ch.aff.name==='W사 날개'))ch.wtrain=false;   // 해고 등으로 날개를 잃었는데 열차 상태만 남은 저장
+    if(ch.pact)for(const x of CFG.infinite.pact.buffs)if(x.max&&(ch.pact[x.id]||0)>x.max)ch.pact[x.id]=x.max;   // 2026-12-08: 선공의 권리·되감기를 3번 이상 쌓은 저장은 2번으로
+    /* 2026-12-08: 조직을 고르기 전에 무작위 조직에 먼저 들어가 다른 조직의 책장을 받은 저장(검계를 골랐는데 흑운회 책장) — 지금 조직 책장의 같은 자리 카드로 바꾼다 */
+    {const F_=ch.aff&&CFG.syn[ch.aff.name]&&D.fingers[ch.aff.name],own=F_&&F_.pack;if(own&&Array.isArray(ch.deck))for(const o of (D.orgs.syn||[])){if(o===ch.aff.name)continue;const P_=(D.fingers[o]&&D.fingers[o].pack)||[];ch.deck=ch.deck.map(id=>{const i=P_.indexOf(id);return i>=0&&own[i]?own[i]:id})}}
     if(ch.packKind==='basic'||(ch.packs||[]).some(p=>p.k==='basic'))return;
     ch.packKind=ch.packKind||(ch.deckLocked||ch.cardMoney?'special':'origin');
     ch.packName=ch.packName||(ch.packKind==='special'?'전용 카드팩':'출신 카드팩');
@@ -548,11 +556,11 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return true;
   }
   /* 히든 보스 전용 책장: 받으면 덱이 통째로 바뀌고 영구 고정, 거절하면 지금 덱 유지 (이전 덱은 카드팩 보관함에 남는다) */
-  function acceptPack(ch){const P=ch.packOffer;if(!P)return false;if(ch.distForm&&!P.sis){ch.packOffer=null;return false}stashPack(ch,P.n);ch.extra=[];ch.finalGiven=false;ch.deck=P.cards.concat(ch.deck.filter(id=>D.cards[id].fixed));ch.deckLocked=true;if(P.cm)ch.cardMoney=true;if(P.orgPack)ch.orgPack=P.orgPack;ch.offers=[];ch.picks=[];ch.side=[];if(P.relic)(ch.relics=ch.relics||[]).push(P.relic);if(P.passive)(ch.flags=ch.flags||{})[P.passive]=1;ch.packOffer=null;syncPackFlags(ch);if(ch.sis&&ch.sis.redCardDue)sisRedCard(ch,null);return true}
+  function acceptPack(ch){const P=ch.packOffer;if(!P)return false;if(distLock(ch)&&!P.sis){ch.packOffer=null;return false}stashPack(ch,P.n);ch.extra=[];ch.finalGiven=false;ch.deck=P.cards.concat(ch.deck.filter(id=>D.cards[id].fixed));ch.deckLocked=true;if(P.cm)ch.cardMoney=true;if(P.orgPack)ch.orgPack=P.orgPack;ch.offers=[];ch.picks=[];ch.side=[];if(P.relic)(ch.relics=ch.relics||[]).push(P.relic);if(P.passive)(ch.flags=ch.flags||{})[P.passive]=1;ch.packOffer=null;syncPackFlags(ch);if(ch.sis&&ch.sis.redCardDue)sisRedCard(ch,null);return true}
   /* 흑수 카드: 덱이 고정된 흑수 전용 책장이면 카드를 바로 덱에 넣는다 (돈으로 바뀌지 않게) */
   function hwCard(ch,id,chips){if(ch.deckLocked||ch.cardMoney){forceAdd(ch,id);chips&&chips.push('흑수 카드 · '+D.cards[id].n)}else addCard(ch,id,chips,'흑수 카드')}
   /* 흑수 섞기: 후보 시절 카드(hc_)를 덜어내고 일반 책장에 흑수의 첫 카드를 더한다. 덱은 고정하지 않는다 */
-  function acceptPackAlt(ch){const P=ch.packOffer;if(!P||!P.alt)return false;if(ch.distForm){ch.packOffer=null;return false}
+  function acceptPackAlt(ch){const P=ch.packOffer;if(!P||!P.alt)return false;if(distLock(ch)){ch.packOffer=null;return false}
     ch.deck=ch.deck.filter(id=>!id.startsWith('hc_'));ch.side=(ch.side||[]).filter(id=>!id.startsWith('hc_'));ch.extra=(ch.extra||[]).filter(id=>!id.startsWith('hc_'));
     for(const id of BASE4)if(ch.deck.length<BASE4.length&&!ch.deck.includes(id))ch.deck.push(id);
     ch.packOffer=null;hwCard(ch,'zb_'+P.bk+'_1',null);(ch.relics=ch.relics||[]).push('흑수와 일반 책장을 섞는다');return true}
@@ -1168,7 +1176,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const rows=orgRows(ch,C_);
     ch.assocName=ch.aff.name;
     /* 이미 전용 카드팩을 쓰는 출신(E.G.O·혈귀·보냐텔리 등)이 협회에 들어가면 책장을 받을지 고른다: 받으면 이전 전용 덱은 카드팩 보관함에 남고, 안 받으면 지금 덱을 유지한다 */
-    if(at===0&&rows&&ch.aff.type==='assoc'&&(ch.deckLocked||ch.cardMoney)&&ch.orgPack!==ch.aff.name&&!ch.packOffer&&!ch.distForm){
+    if(at===0&&rows&&ch.aff.type==='assoc'&&(ch.deckLocked||ch.cardMoney)&&ch.orgPack!==ch.aff.name&&!ch.packOffer&&!distLock(ch)){
       const ids0=(C_.finalRow?rows.slice(0,-1):rows).flat();
       ch.packOffer={n:ch.aff.name+' 전용 책장',cards:ids0.slice(),relic:ch.aff.name+' 책장',cm:true,orgPack:ch.aff.name};
       out.push(`전용 카드팩 · ${ch.aff.name} 책장 ${ids0.length}장 · 받을지 고른다 (받으면 덱이 통째로 바뀌고 이전 전용 덱은 카드팩 보관함에 남는다 · 안 받으면 지금 덱 유지)`);return}
@@ -1341,8 +1349,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     else if(fx.join){
       /* 손가락 가입: 소지를 뺀 네 손가락 중 하나를 직접 고른다 (고르지 않고 넘어오면 무작위 · 엄지 특화 출신은 엄지 확률 보정) */
       if(fx.join.from==='finger'&&!fx.join.name){ch.fingerPick=true;chips.push('손가락 · 어느 손가락에 설지 고른다')}
-      else if((fx.join.from==='wing'||fx.join.from==='assoc'||fx.join.from==='office'||fx.join.from==='syn')&&!fx.join.name){ch.orgPick=fx.join.from;chips.push(`${T.affTypes[fx.join.from]} · 어느 곳에 들어갈지 고른다`)}
-      if(fx.join.from==='wing'&&!fx.join.name&&ch.orgPick==='wing'&&sLetterOk(ch)&&d(100)<=CFG.sCorp.chance){ch.sOffer=true;chips.push('S사의 서신이 함께 도착했다 · S사 날개를 고를 수 있다')}
+      else if((fx.join.from==='wing'||fx.join.from==='assoc'||fx.join.from==='office'||fx.join.from==='syn')&&!fx.join.name){ch.orgPick=fx.join.from;chips.push(`${T.affTypes[fx.join.from]} · 어느 곳에 들어갈지 고른다`);
+        /* 2026-12-08 수정: S사 서신 확인이 if·else 사슬 밖에 있어서, 고르기 화면을 띄우면서 무작위 소속에 먼저 들어가 버렸다(검계를 골랐는데 흑운회 책장을 받음) */
+        if(fx.join.from==='wing'&&sLetterOk(ch)&&d(100)<=CFG.sCorp.chance){ch.sOffer=true;chips.push('S사의 서신이 함께 도착했다 · S사 날개를 고를 수 있다')}}
       else joinAff(ch,fx.join,fx.join.name||one(D.orgs[fx.join.from]),chips);
     }
     if(fx.officeMove&&fx.join&&ch.aff&&ch.aff.name===fx.join.name){const y=ch.year||0,quick=ch.officeSince!=null&&y-ch.officeSince<RP.quickYears,c=RP.moveCost+(quick?RP.quickExtra:0);ch.rep=Math.max(RP.min,repOf(ch)-c);ch.officeSince=y;ch.repY=y;ch.moveNext=y+CFG.office.move.every;chips.push(`평판 −${c} (지금 ${ch.rep<0?'−'+(-ch.rep):ch.rep}) · 공방 거리 장비 값 ${Math.round((repMul(ch)-1)*100)>=0?'+':'−'}${Math.abs(Math.round((repMul(ch)-1)*100))}%`)}
@@ -1814,7 +1823,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const bondGap=()=>BD.gap[0]+d(BD.gap[1]-BD.gap[0]+1)-1;
   /* 이름은 마음대로 짓는 것이라 성별을 정하지 않는 표현만 쓰고, 이름 뒤 조사(은/는·이/가·과/와)는 받침에 맞춘다 */
   const bondFill=(t,b)=>{const name=(b&&b.name)||'그 사람',c=name.charCodeAt(name.length-1),fin=c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28!==0;
-    return String(t||'').replace(/\{n\}(은|이|과)?/g,(m,j)=>name+(j?(j==='은'?(fin?'은':'는'):j==='이'?(fin?'이':'가'):(fin?'과':'와')):''))};
+    return String(t||'').replace(/\{n\}(은|이|과|을)?/g,(m,j)=>name+(j?(j==='은'?(fin?'은':'는'):j==='이'?(fin?'이':'가'):j==='을'?(fin?'을':'를'):(fin?'과':'와')):''))};
   function bondNameErr(n){n=(n||'').trim();if(!n)return '이름을 적는다';if(n.length>12)return '12글자까지 쓸 수 있다';return ''}
   function setBondName(ch,name,force){
     const b=ch.bond;if(!b||b.st!=='pick'||(!force&&bondNameErr(name)))return false;
@@ -1838,7 +1847,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const partnerFill=(t,ch)=>{const b=ch.bond;return bondFill(t,b).replace(/\{a\}/g,b.alias||'').replace(/\{c\}/g,(b.col&&b.col.adj)||'')};
   function bondPartnerEvent(G){
     const ch=G.ch,b=ch.bond,B=D.bond,P=CFG.bond.partner;
-    if(!b||b.route!=='freelance'||!B||!B.partnerRise||ch.distForm||ch.job||!['met','married'].includes(b.st))return null;
+    if(!b||b.route!=='freelance'||!B||!B.partnerRise||distApart(ch)||ch.job||!['met','married'].includes(b.st))return null;
     if(!b.col){
       if((G.year-(b.since||0))<P.gap)return null;
       const E_=JSON.parse(JSON.stringify(B.partnerRise));
@@ -1973,8 +1982,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return cs.reduce((a,c)=>!a||c.lv>a.lv?c:a,null);
   }
   /* 무한 모드: 처음 들어설 때 어긋난 자리 사건 한 번, 그 뒤 100살(나이)마다 능력치·주는 피해가 영구히 오르는 사건 (놓친 백 해는 순서대로 받는다) */
-  const pactOffer=(ch,kind)=>{const PK=CFG.infinite.pact,L=(kind==='c'?PK.cons:PK.buffs).filter(x=>((ch.pact||{})[x.id]||0)<PK.cap),out=[];while(out.length<3&&L.length){out.push(L.splice(Math.floor(rng()*L.length),1)[0])}return out};
-  const pactRow=ch=>(x,kind)=>({pc:{k:kind,e:x.e,n:(ch.pact||{})[x.id]||0,cap:CFG.infinite.pact.cap,syn:kind==='b'&&CFG.infinite.pact.cons.some(q=>q.pair===x.id&&((ch.pact||{})[q.id]||0)>=2)},l:x.n,h:`${x.e} (영구 · 지금 ${(ch.pact||{})[x.id]||0}/${CFG.infinite.pact.cap}번)`,ok:{t:kind==='c'?'받아들이자 몸이 그만큼 무거워졌다.':'몸이 그만큼 가벼워졌다.',fx:{pactPick:x.id}}});
+  const pactCap=x=>(x&&x.max)||CFG.infinite.pact.cap;   /* 계약마다 고를 수 있는 횟수: 선공의 권리·되감기는 max(2), 나머지는 cap(5) */
+  const pactOffer=(ch,kind)=>{const PK=CFG.infinite.pact,L=(kind==='c'?PK.cons:PK.buffs).filter(x=>((ch.pact||{})[x.id]||0)<pactCap(x)),out=[];while(out.length<3&&L.length){out.push(L.splice(Math.floor(rng()*L.length),1)[0])}return out};
+  const pactRow=ch=>(x,kind)=>({pc:{k:kind,e:x.e,n:(ch.pact||{})[x.id]||0,cap:pactCap(x),syn:kind==='b'&&CFG.infinite.pact.cons.some(q=>q.pair===x.id&&((ch.pact||{})[q.id]||0)>=2)},l:x.n,h:`${x.e} (영구 · 지금 ${(ch.pact||{})[x.id]||0}/${pactCap(x)}번)`,ok:{t:kind==='c'?'받아들이자 몸이 그만큼 무거워졌다.':'몸이 그만큼 가벼워졌다.',fx:{pactPick:x.id}}});
   /* 제약을 고른 바로 뒤(같은 해, 해를 넘기지 않고) 버프 셋 중 하나를 고른다 */
   function pactBuffEvent(G){const ch=G.ch;if(!ch.pactBuffDue)return null;ch.pactBuffDue=0;const o=pactOffer(ch,'b'),row=pactRow(ch);if(!o.length)return null;
     return {pact:'b',t:'버프 · 얻는 것',x:'값을 치렀으니 받을 것도 있다. 셋 가운데 하나만 몸에 남는다.',c:o.map(x=>row(x,'b'))}}
@@ -2028,7 +2038,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return {t:T.t,x:T.x,c:[{l:T.a,h:`공격 +${K.atk} · 회피 +${K.eva} · 속도 +${K.spd} · 최대 HP +${K.maxHp} · 주는 피해 +${Math.round(K.dmg*100)}% (영구) · 적의 공격 피해도 +${Math.round(K.enemyDmg*100)}% (영구)`,ok:{t:T.at,fx:{infCentury:n}}}]}
   }
   function kidHuntEvent(G){
-    const ch=G.ch,y=G.year;if(!ch.distForm||ch.distForm.dept||(y<(ch.huntNext||0)))return null;   /* 백화점에서 뒤틀린 몸(dept)은 밖에서도 가족의 토벌 대상이 아니다: 시지프 안에서 이미 겪은 뒤틀림이다 */
+    const ch=G.ch,y=G.year;if(!ch.distForm||ch.distForm.dept||(ch.bond&&ch.bond.back)||(y<(ch.huntNext||0)))return null;   /* 백화점에서 뒤틀린 몸(dept)은 밖에서도 가족의 토벌 대상이 아니다: 시지프 안에서 이미 겪은 뒤틀림이다 */
     const k=familyHunter(ch,y);if(!k)return null;
     ch.huntNext=y+BD.hunt.gap;if(d(100)>BD.hunt.chance)return null;
     const H=bondTx(ch).hunt,Lv=Math.max(0,k.lv),e=D.enemies.kid_hunt,Z=BD.hunt;
@@ -2107,9 +2117,18 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     return {t:fill(X.t),x:fill(kid?X.xk:X.x),c:[
       {l:fill(X.a),h:X.h,ok:{t:fill(X.ok),fx:{famBind:{who,end:X.end,key}}}},
       {l:P.giveL,h:P.giveH,ok:{t:giveT,fx:deathFx}}]}}
+  /* 뒤틀린 몸의 인연 (2026-12-08 제보: 뒤틀린 뒤 인연이 '다음은 청혼'에서 160년 넘게 멈춰 있었다)
+     뒤틀려 있는 동안 한 번: 그때의 인연 단계(만남 · 청혼 직전 · 결혼)에 맞는 장면, 인연 사건은 멈춘다.
+     안정된 뒤 한 번: 다시 찾아가 이으면(bond.back) 인연·가족 사건이 평소대로 돌아오고 가족의 토벌 의뢰가 멈춘다. 놓아 주면 인연이 끝난다 */
+  function bondDistEvent(ch,b){
+    const T=D.bond.dist;if(!T||b.companion||!['met','married'].includes(b.st)||b.dist==='done')return null;
+    const k=b.st==='married'?'married':((b.step||0)>=BD.steps?'propose':'met'),X=T[k],f=t=>bondFill(t,b);
+    if(!ch.distStable){if(b.dist)return null;return {t:f(X.t),x:f(X.x),c:[{l:f(X.a),h:T.h,ok:{t:f(X.ok),fx:{bondDist:'seen'}}}]}}
+    return {t:f(T.backT),x:f(X.bx),c:[{l:f(X.ba),h:X.bh,ok:{t:f(X.bok),fx:{bondDist:'back'}}},{l:f(T.goL),h:T.goH,ok:{t:f(X.gok),fx:{bondDist:'go'}}}]}}
   function bondEvent(G){
     const ch=G.ch,b=ch.bond,y=G.year,B=bondTx(ch);
-    if(!B||(ch.distForm&&!((ch.sisLover||ch.sisBond)&&ch.distForm.dept))||(ch.job&&!(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter')))||!b)return null;   /* 붉은 신과 맺은 연인 인연은 백화점의 뒤틀림이어도 이어진다 */
+    if(!B||(ch.job&&!(ch.o&&(ch.o.key==='claw'||ch.o.key==='arbiter')))||!b)return null;
+    if(ch.distForm&&!((ch.sisLover||ch.sisBond)&&ch.distForm.dept)&&!b.back)return bondDistEvent(ch,b);   /* 뒤틀린 몸: 인연 사건 대신 뒤틀린 때 한 번 · 안정된 뒤 한 번 */   /* 붉은 신과 맺은 연인 인연은 백화점의 뒤틀림이어도 이어진다 */
     const R=bondData(ch);if(!R)return null;
     if(b.companion&&b.st==='met')return null;   // 청혼하지 않고 곁에 남은 인연(헤르메스): 더 이상 인연 사건이 없다
     if(b.st==='married'||b.st==='lost'){
@@ -2203,11 +2222,11 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 일상: 사건이 있는 해 일부에 온다. 안정적으로 능력치를 조금 올려 주는 사건이고, 인연이 없는 캐릭터는 일부가 인연(조우자)을 만나는 사건이 된다 */
   const DL=CFG.daily;
   /* 가족 사건(fam)은 뒷골목·둥지의 집이 무대다. 머리 소속(조율자·발톱), 대호수 항해, 홍원 가문 안, 뒤틀림, 베타(불순물)에서는 나오지 않는다 (뭍의 일상 사건과 같은 기준) */
-  const famOk=(ch,e)=>e.head?!(ch.distForm||ch.beta):famHome(ch);
-  const famHome=ch=>!(ch.job||ch.distForm||ch.beta||lakeOn(ch)||(ch.hw&&!ch.hw.out&&!ch.hw.done));
+  const famOk=(ch,e)=>e.head?!(distApart(ch)||ch.beta):famHome(ch);
+  const famHome=ch=>!(ch.job||distApart(ch)||ch.beta||lakeOn(ch)||(ch.hw&&!ch.hw.out&&!ch.hw.done));
   function dailyEvent(G){
     const ch=G.ch,y=G.year,L=D.dailyLife;
-    if(!L||!L.length||ch.distForm||ch.job||y<DL.from)return null;
+    if(!L||!L.length||distApart(ch)||ch.job||y<DL.from)return null;
     const late=!ch.bond&&y>=BD.by&&!!bondRouteOf(ch);
     /* 대호수 항해 중에는 뭍의 일상 사건은 끼어들지 않고, 인연(노을 머리의 선원) 만남만 이 자리에서 일어난다 */
     if(lakeOn(ch)){if(!ch.bond&&y>=BD.from&&(late||d(100)<=BD.meetChance*CFG.lake.meetMul)){const e=bondMeetEvent(ch);if(e)return e}return null}
@@ -2427,7 +2446,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function gwEatStash(ch,i){const it=(ch.stash||[])[i];if(!it)return null;const chips=[];if(!gwEat(ch,it,chips))return null;ch.stash.splice(i,1);return chips}
   function gwEatOffer(ch){const it=(ch.gearOffers||[])[0];if(!it)return null;const chips=[];if(!gwEat(ch,it,chips))return null;ch.gearOffers.shift();return chips}
   /* ── 효과 부여(인챈트): 무한 모드에서 돈으로 무기·방어구·보조 장비에 효과를 새긴다. 다시 새기면 덮어쓴다 ── */
-  const EN=CFG.enchant,enchantable=ch=>!!ch&&!!ch.infinite&&!ch.distForm;
+  const EN=CFG.enchant,enchantable=ch=>!!ch&&!!ch.infinite&&!distLock(ch);
   const enchantPrice=(ch,slot)=>{const it=ch.gear&&ch.gear[slot];return it?Math.min(EN.max,EN.base+EN.step*(it.enchN||0)):0};
   /* 전투에서 쓰는 무기 효과: 무기의 wx에 방어구·보조 장비에 새긴 효과(ewx)를 더한다 (숫자는 더하고, 배열은 이어 붙이고, 이미 있는 객체는 그대로 둔다) */
   function ewxOf(ch){
@@ -2462,7 +2481,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const it={id:wp.id,slot:'weapon',grade:4+(tier>=3?1:0),lvl:tier,n:g.n,e:g.e,lore:g.lore,fx:Object.assign({},g.fx),wx:Object.assign({dice:g.dice.slice()},g.wx)};
     equip(ch,carryTune(wp,it));ch.stash=(ch.stash||[]).filter(x=>x!==wp);ch.bloodTier=tier;chips&&chips.push(`혈귀 무기 강화 · ${g.n} (${g.e})`);return true}
   function bloodGain(ch,C,chips){
-    const BT=CFG.bloodTiers;if(!BT||!ch||!ch.o||ch.o.race!=='hyeolgwi'||ch.turned||ch.distForm)return;
+    const BT=CFG.bloodTiers;if(!BT||!ch||!ch.o||ch.o.race!=='hyeolgwi'||ch.turned||distLock(ch))return;
     const wp=ch.gear&&ch.gear.weapon;if(!wp||!/^w_blood_/.test(wp.id))return;
     const en=D.enemies[C.id],gain=en&&en.hidden?BT.hidden:1;ch.bloodCnt=(ch.bloodCnt||0)+gain;chips&&chips.push(`혈량 +${gain} (${ch.bloodCnt})`);
     const tier=BT.need.filter(n=>ch.bloodCnt>=n).length;while((ch.bloodTier||0)<tier){const ok=bloodTierUp(ch,(ch.bloodTier||0)+1,chips);if(!ok){ch.bloodTier=tier;break}}
@@ -2722,7 +2741,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 결혼 후 달달한 한때: 해를 넘기지 않는 사건. 1막은 sweetEvery년마다, 2막부터는 sweetEvery2년마다. 선택지는 둘 다 좋은 쪽이고 2막에는 나이 든 묘사를 덧붙인다 */
   function bondSweetEvent(G){
     const ch=G.ch,b=ch.bond,BD_=CFG.bond,S=D.bond&&(lakeOn(ch)&&D.lake&&D.lake.sweetOld?Object.assign({},D.bond.sweet,{old:D.lake.sweetOld}):D.bond.sweet);
-    if(!S||!b||b.st!=='married'||ch.distForm||ch.job)return null;
+    if(!S||!b||b.st!=='married'||distApart(ch)||ch.job)return null;
     const act2=G.year>CFG.years,every=act2?BD_.sweetEvery2:BD_.sweetEvery;
     if(b.sweetAt==null)b.sweetAt=b.since||G.year;
     if(G.year-b.sweetAt<every)return null;
@@ -2741,7 +2760,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const outerPhase=G=>!!G.infinite&&G.year>CFG.years+CFG.endless.span*CFG.endless.grades.length;
   function bondEscortEvent(G){
     const ch=G.ch,b=ch.bond,S=D.bond&&D.bond.escort,Z=CFG.escort;
-    if(!S||!b||b.st!=='married'||ch.distForm||ch.job||!outerPhase(G))return null;
+    if(!S||!b||b.st!=='married'||distApart(ch)||ch.job||!outerPhase(G))return null;
     if(b.escortAt==null)b.escortAt=G.year;
     if(G.year<b.escortAt)return null;
     b.escortAt=G.year+Z.gap;if(d(100)>Z.chance)return null;
@@ -3940,6 +3959,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.bondMeet){ch.bond={st:'pick',route:fx.bondMeet,variant:fx.bondVariant||0,name:'',step:0,tries:0,love:0};ch.bondPick=true;chips.push('인연 · 동반자의 이름을 정한다')}
     if(fx.bondDecline)ch.bond={st:'declined'};
     if(fx.bmDecline){ch.flags=ch.flags||{};ch.flags.bmStage=1;ch.bmNext=(ch.year||0)+3;chips.push('3년 뒤 다른 사람을 만날 수 있다')}
+    if(fx.bondDist&&ch.bond){const b=ch.bond;if(fx.bondDist==='seen')b.dist='seen';else{b.dist='done';if(fx.bondDist==='back'){b.back=1;b.next=Math.max(b.next||0,(ch.year||0)+1);chips.push(`${b.name||'인연'} · 인연이 다시 이어졌다`)}else{b.st='left';chips.push(`${b.name||'인연'} · 인연을 놓아 주었다`)}}}
     if(fx.bondDeath&&ch.bond&&ch.bond.st==='married'){bondDeath(ch,chips);ch.bond.dieBy=fx.bondDie||'risk';ch.bond.dieYear=ch.year||0}
     if(fx.bondGrand&&ch.bond){const kk=(ch.bond.kids||[]).find(k=>k.n===fx.bondGrand.k&&!k.grand);if(kk){kk.grand={n:fx.bondGrand.g,born:ch.year||0,race:kk.race||(ch.race==='hyeolgwi'?'hyeolgwi':'human')};chips.push(`손주가 태어났다 · ${fx.bondGrand.g}`)}}
     if(fx.bondCol&&ch.bond&&!ch.bond.col){const ci=one(D.colors.map((c,i)=>i).filter(i=>i!==ch.ci)),C_=D.colors[ci];ch.bond.col={adj:C_.adj,hex:C_.hex};ch.bondColPick=true;chips.push(`${ch.bond.name} · ${C_.adj} 특색`)}
@@ -3953,7 +3973,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(fx.limit==='atk'){const g=Math.max(1,Math.round(ch.stats.atk*Lm.atkPct*m));ch.stats.atk+=g;chips.push(`한계 돌파 · 공격 +${g}`)}
       else if(fx.limit==='dmg'){ch.limDmg=(ch.limDmg||0)+Lm.dmgPct*m;chips.push(`한계 돌파 · 주는 피해 +${Math.round(Lm.dmgPct*m*1000)/10}% (누적 ${Math.round(ch.limDmg*1000)/10}%)`)}
       else{ch.limStrike=(ch.limStrike||0)+Lm.strikePct*m;chips.push(`한계 돌파 · 적중 시 상대에게 추가 피해 (내 최대 HP의 ${Math.round(Lm.strikePct*m*1000)/10}%) (누적 ${Math.round(ch.limStrike*1000)/10}%)`)}}
-    if(fx.pactPick){const PK=CFG.infinite.pact,x=[...PK.cons,...PK.buffs].find(q=>q.id===fx.pactPick);if(x){ch.pact=ch.pact||{};ch.pact[x.id]=Math.min(PK.cap,(ch.pact[x.id]||0)+1);chips.push(`${PK.cons.includes(x)?'제약':'버프'} · ${x.n} ${ch.pact[x.id]}번 · ${x.e}`)}}
+    if(fx.pactPick){const PK=CFG.infinite.pact,x=[...PK.cons,...PK.buffs].find(q=>q.id===fx.pactPick);if(x){ch.pact=ch.pact||{};ch.pact[x.id]=Math.min(pactCap(x),(ch.pact[x.id]||0)+1);chips.push(`${PK.cons.includes(x)?'제약':'버프'} · ${x.n} ${ch.pact[x.id]}번 · ${x.e}`)}}
     if(fx.accelStep){const R=CFG.accel.reward,SH=CFG.infinite.shard;ch.accelAcc=ch.accelAcc||{};
       const acc=(k,v)=>{ch.accelAcc[k]=(ch.accelAcc[k]||0)+v;const n=Math.floor(ch.accelAcc[k]+1e-9);ch.accelAcc[k]-=n;return n};
       const ns=acc('shard',R.shard);if(ns){ch.infShard=(ch.infShard||0)+ns;addStats(ch.stats,{atk:SH.atk*ns,maxHp:SH.maxHp*ns});ch.hp=Math.min(ch.stats.maxHp,ch.hp+SH.maxHp*ns);chips.push(`불순물의 조각 +${ns} · 공격 +${SH.atk*ns} · 최대 HP +${SH.maxHp*ns} (누적 ${ch.infShard}개)`)}
@@ -4094,7 +4114,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(ch.o&&ch.o.key==='blackmask'&&/^bm_war/.test(C.id)){const Z=CFG.bmElate;if(C.id==='bm_war3'){ch.bmElation=0}else{ch.bmElation=Math.min(Z.max,(ch.bmElation||0)+1);const hh=Math.min(Math.round(ch.stats.maxHp*Z.healPct),ch.stats.maxHp-C.P.hp);if(hh>0)C.P.hp+=hh;chips.push(`고양감 ${ch.bmElation}/${Z.max} · HP +${Math.max(0,hh)} · 다음 전투 공격 +${Z.atk*ch.bmElation} · 회피 +${Z.eva*ch.bmElation}`)}}
     if(ch.aff&&ch.aff.name==='약지'&&!ch.distForm){const gain=Math.min(5,(C.E.matc||0)+(C.P.mat||0));if(gain>0){ch.matStock=Math.min(CFG.art.stockMax,(ch.matStock||0)+gain);chips.push(`모아 둔 재료 +${gain} (지금 ${ch.matStock})`)}}
     /* 인연 도시락: 인연이 있으면 전투를 이긴 뒤 가끔 받는다 */
-    if(ch.bond&&['met','married'].includes(ch.bond.st)&&!ch.distForm&&d(100)<=CFG.supply.lunchChance){const L_=CFG.supply.lunch,hp0=C.P.hp,hh=Math.min(Math.round(ch.stats.maxHp*L_.hpPct/100),ch.stats.maxHp-C.P.hp);if(hh>0)C.P.hp+=hh;const g_=gainMind(ch,L_.mind);chips.push(`인연 도시락 · ${ch.bond.name||'인연'}이(가) 도시락을 건넸다${hh>0?' · HP +'+hh:''}${g_?' · 정신력 +'+g_:''}`)}
+    if(ch.bond&&['met','married'].includes(ch.bond.st)&&!distApart(ch)&&d(100)<=CFG.supply.lunchChance){const L_=CFG.supply.lunch,hp0=C.P.hp,hh=Math.min(Math.round(ch.stats.maxHp*L_.hpPct/100),ch.stats.maxHp-C.P.hp);if(hh>0)C.P.hp+=hh;const g_=gainMind(ch,L_.mind);chips.push(`인연 도시락 · ${ch.bond.name||'인연'}이(가) 도시락을 건넸다${hh>0?' · HP +'+hh:''}${g_?' · 정신력 +'+g_:''}`)}
     /* 대호수: 호수에서 싸울 때마다(항해) 정신이 닳는다. mindKeep 밑으로는 항해만으로 내려가지 않는다 */
     if(ch.flags&&ch.flags.lake&&/^lake_/.test(C.id)&&!ch.distForm&&ch.mind>CFG.lake.mindKeep){loseMind(ch,Math.min(CFG.lake.mindSail,ch.mind-CFG.lake.mindKeep),m=>chips.push('항해의 피로 · '+m))}
     if(ch.flags&&ch.flags.lake&&ch.lake&&ch.lake.captain&&(/^lake_/.test(C.id)||ch.infinite)&&hullOf(ch)>1)hullLose(ch,Math.min(CFG.lake.hullWear,hullOf(ch)-1),chips);
@@ -4276,7 +4296,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     rows.push(['주는 피해',`+${pc(tot)}`,tot?[dm&&`백 해마다 ${pc(dm)}`,sh&&`불순물의 조각 ${pc(sh)}`,gr&&`가족의 슬픔 ${pc(gr)}`,lm&&`한계 돌파 ${pc(lm)}`].filter(Boolean).join(' · '):'백 해를 넘기거나 불순물을 쓰러뜨리면 오른다']);
     if(ch.limStrike)rows.push(['일격 추가 피해',`적중 시 +${Math.round(ch.stats.maxHp*ch.limStrike)}`,`적중 시 상대에게 주는 추가 피해 (내 최대 HP의 ${pc(ch.limStrike)}) · 최대 HP가 늘면 함께 커진다 · 한계 돌파로 쌓임`]);
     if(ch.infBoost)rows.push(['받는 피해',`+${pc(ch.infBoost*IL.century.enemyDmg)}`,'백 해마다 적의 공격도 함께 강해진다']);
-    if(ch.pact){const K=IL.pact;for(const x of [...K.cons,...K.buffs]){const c=ch.pact[x.id];if(c)rows.push([(K.cons.includes(x)?'제약 · ':'버프 · ')+x.n,`${c}/${K.cap}번`,x.e+' (한 번마다)'])}}
+    if(ch.pact){const K=IL.pact;for(const x of [...K.cons,...K.buffs]){const c=ch.pact[x.id];if(c)rows.push([(K.cons.includes(x)?'제약 · ':'버프 · ')+x.n,`${c}/${pactCap(x)}번`,x.e+' (한 번마다)'])}}
     const cut=infEvaCut(ch);if(cut>0)rows.push(['무한 회피 감소',`−${cut}`,'해가 갈수록 회피가 깎인다 · 가진 회피의 절반은 남는다']);
     const SG=IL.surge;if(SG&&(ch.year||0)>=SG.year){const sr_=surgeRound(ch);rows.push(['기세',`${sr_}라운드 이후`,`전투가 ${sr_}라운드를 넘기면 라운드마다 주는 피해 ×${SG.per}`+(SG.shardPer?` · 불순물의 조각 ${SG.shardPer}개마다 1라운드 일찍 (가장 이르게는 ${SG.minRound}라운드)`:'')])}
     if(IL.legacyNeed){const t=ch.legacyTier||0;rows.push(['연륜',`${t}/${IL.legacyMax}단계`,`최고 직위에 오른 뒤 전공이 연륜으로 쌓인다 · 단계마다 ${({atk:'공격',eva:'회피',spd:'속도'})[ch.dom]||'최대 HP(+4)'} +1 · 다음 단계까지 ${ch.legacyPts||0}/${IL.legacyNeed}`])}
@@ -4323,6 +4343,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* 흑운회 제3조장 미네: 적도 흑운회 구름을 쓴다 (synT 단계 · 시작 구름) */
     if(E.passive&&E.passive.id==='mine'){E.kuro=true;E.synT=E.passive.synT;E.cloud=E.passive.cloud}
     E.atk+=Math.floor(infYears(ch)/CFG.infinite.atkEvery);E.atk=Math.min(E.atk,CFG.infinite.atkCap||(ch.outSeen&&ch.outSeen.seal?(CFG.infinite.atkMax||CFG.infinite.enemyMax):CFG.infinite.enemyMax));E.eva=Math.max(0,Math.min(E.eva,CFG.infinite.enemyMax)-Math.floor(infYears(ch)*CFG.infinite.evaDown));if(ch.beta)E.atk+=Math.floor((ch.betaN||0)*(CFG.beta.hit||0));
+    /* 무한 모드-베타: 어긋난 자리를 넘길 때마다 적 체력이 처음 값의 beta.hp만큼 더 늘어난다 (복리가 아니라 일정하게) */
+    if(ch.beta&&CFG.beta.hp){const m_=1+(ch.betaN||0)*CFG.beta.hp;E.maxHp=E.hp=Math.min(CFG.infinite.hpMax,Math.round(E.maxHp*m_))}
     if(ch.hard&&ch.infinite&&id===X_.final){const m=CFG.hard.impStat;E.atk=Math.round(E.atk*m);E.eva=Math.round(E.eva*m);E.spd=Math.round((E.spd||0)*m)}   // 하드의 불순물은 능력치(공격·회피·속도)도 1.5배
     /* 급수 부족 보정: 히든 보스 규칙에 penalty가 있고 fullRank보다 급수가 낮으면 내 명중·회피가 깎인다 */
     const rule=(D.hiddenBosses||[]).find(h=>h.id===id),pen=rule&&rule.penalty;
@@ -4946,9 +4968,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(C.ch.beta&&!A.isP&&B.isP&&dmg>0){const BT=CFG.beta,r0=Math.max(BT.clock.min,surgeRound(C.ch)-BT.clock.lead),m=BT.base*Math.pow(1+BT.step,C.ch.betaN||0)*(C.round>r0?Math.pow(BT.clock.per,C.round-r0):1);dmg=Math.round(dmg*m);note+=` 떠도는 것 ×${m>=1000?m.toExponential(1):m.toFixed(2)}`}
       if(C.ch.infinite&&!A.isP&&B.isP&&dmg>0&&C.ch.infBoost){const m=1+C.ch.infBoost*CFG.infinite.century.enemyDmg;dmg=Math.round(dmg*m);note+=` 어긋남 ×${m.toFixed(2)}`}
       if(C.ch.infinite&&C.ch.pact&&dmg>0){const ch_=C.ch;
-        if(A.isP){let m=1;const fv=pactV(ch_,'first');if(fv&&!C.pactFirst){C.pactFirst=1;m+=fv}
+        if(A.isP){let m=1,fx_=0;const fv=pactV(ch_,'first');if(fv&&!C.pactFirst){C.pactFirst=1;fx_=Math.min(Math.round(dmg*fv),Math.round(B.maxHp*(CFG.infinite.pact.firstCap??Infinity)))}   /* 선공의 권리: 더해지는 피해는 상대 최대 HP의 firstCap까지 */
           const ev=pactV(ch_,'echo');if(ev&&c){if(A.pactLast===c.id)A.pactRun=Math.min(5,(A.pactRun||0)+1);else A.pactRun=0;A.pactLast=c.id;m+=ev*A.pactRun}
-          if(A.hp<=A.maxHp*0.3)m+=pactV(ch_,'lastb');if(m!==1){dmg=Math.round(dmg*m);note+=` 값 ×${m.toFixed(2)}`}}
+          if(A.hp<=A.maxHp*0.3)m+=pactV(ch_,'lastb');if(m!==1){dmg=Math.round(dmg*m);note+=` 값 ×${m.toFixed(2)}`}if(fx_>0){dmg+=fx_;note+=` 선공의 권리 +${fx_}`}}
         else if(B.isP&&B.hp<=B.maxHp*0.3){const x=pactV(ch_,'lastb');if(x){const m=Math.max(0.4,1-x/2);dmg=Math.round(dmg*m);note+=` 마지막 숨 ×${m.toFixed(2)}`}}}
       if(C.ch.infinite&&A.isP&&dmg>0&&C.ch.limStrike){const x=Math.round(A.maxHp*C.ch.limStrike);dmg+=x;note+=` 일격 +${x}`}
       {const f_=C.ch.flags||{},md=C.ch.o&&C.ch.o.key==='blackmask'&&(C.id==='bm_pianist'||C.id==='black')?(f_.bm_void?'절망':f_.bm_keep?'불안':''):'';if(md&&dmg>0){const m=A.isP?CFG.bmMood.deal:B.isP?CFG.bmMood.take:1;if(m!==1){dmg=Math.round(dmg*m);note+=` ${md} ×${m}`}}}
