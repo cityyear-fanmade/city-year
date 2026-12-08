@@ -2433,7 +2433,8 @@ const V1120SEC=[['🆕 카드',[
     if(G.ch.beta)return `<div class="panel stack famlock" style="gap:6px"><span class="eyebrow">가족 · 닫힘</span><p class="small dim">이름을 불러 주던 목소리가 기억나지 않는다. 불순물이 된 몸에는 돌아갈 자리가 남아 있지 않다.</p></div>`;
     const ch=G.ch,b=ch.bond,BDc=CFG.bond;if(!b)return '<p class="small dim">가족 없음</p>';
     const R=E.bondData(ch)||{who:''},st=b.st;
-    const head=st==='married'?(ch.distForm?'당신을 알아보지 못한다':'배우자'):st==='lost'?'배우자의 죽음':st==='left'?'떠났다':`인연 · ${R.who}`;
+    const apart=!!(ch.distForm&&!b.back);   /* 뒤틀린 뒤 아직 다시 찾아가지 않은 인연 */
+    const head=st==='married'?(apart?'당신을 알아보지 못한다':'배우자'):st==='lost'?'배우자의 죽음':st==='left'?'떠났다':`인연 · ${R.who}`;
     const rows=[];
     {const Lk=R.looks,lt=Lk?(st==='met'?(Lk.met||[])[Math.min(b.step||0,(Lk.met||[]).length-1)]:Lk[st]):null;if(lt||R.look)rows.push(['특징',lt||R.look])}
     if(R.immortal)rows.push(['도서관','이 도서관에서는 늙지도 떠나지도 않는다 · 아이도 지정사서가 된다'])
@@ -2444,8 +2445,9 @@ const V1120SEC=[['🆕 카드',[
       rows.push(['보정',`최대 HP +${BDc.marry.maxHp} · 최대 정신력 +${BDc.marry.mindMax} · 사건 판정 +${BDc.marry.check}`]);
       rows.push(['해마다',`정신력 +${BDc.yearMind}`]);
       rows.push(['가족의 목소리',b.saved?'이미 한 번 붙잡아 주었다':`정신력이 1이 되면 한 번 붙잡아 준다 (정신력 ${BDc.saveMind})`]);
-      if(ch.distForm)rows.push(['뒤틀린 뒤','이름을 불러도 대답하지 않는다']);
+      if(apart)rows.push(['뒤틀린 뒤',ch.distStable?'이름을 불러도 대답하지 않는다 · 안정된 몸으로 다시 찾아갈 수 있다':'이름을 불러도 대답하지 않는다 · 뒤틀림이 가라앉으면 다시 찾아갈 수 있다']);
     }else if(st==='met'){
+      if(apart&&!b.companion&&b.dist!=='done')rows.push(['뒤틀린 뒤',ch.distStable?'인연 사건이 멈췄다 · 안정된 몸으로 다시 찾아갈 수 있다':'당신을 알아보지 못한다 · 인연 사건이 멈췄다 · 뒤틀림이 가라앉으면 다시 찾아갈 수 있다']);
       rows.push(['단계',`${Math.min(b.step,BDc.steps)}/${BDc.steps}${b.step>=BDc.steps?' · 다음은 청혼':''}`]);
       rows.push(['인연 점수',String(b.love||0)]);
       rows.push(['청혼 기회',`${BDc.tries-(b.tries||0)}/${BDc.tries}`]);
@@ -2750,7 +2752,7 @@ const V1120SEC=[['🆕 카드',[
     const b=c.bond,kids=(b&&b.kids||[]).filter(k=>!k.dead);if(!E.bondTx(c).ending)return '';
     if(!w&&dt&&dt.hunt)return `<p class="small" style="border-left:2px solid var(--gold);padding-left:10px">${esc(E.bondFill(E.bondTx(c).hunt.ending[G.infinite?'inf':G.endless?'act2':'act1'].replace(/\{k\}/g,'{n}'),{name:dt.hunt}))}</p>`;
     if(!kids.length)return '';
-    const X=E.bondTx(c).ending,ph=G.infinite?'inf':G.endless?'act2':'act1',forgot=!w&&(c.distForm||(dt&&dt.cause==='distort'));
+    const X=E.bondTx(c).ending,ph=G.infinite?'inf':G.endless?'act2':'act1',forgot=!w&&((c.distForm&&!(c.bond&&c.bond.back))||(dt&&dt.cause==='distort'));
     const t=forgot?X.forgotten[ph]:w?(UI.oldEnd?X.win.old:X.win[ph]):X.death[ph];
     return t?`<p class="small" style="border-left:2px solid var(--gold);padding-left:10px">${esc(t).replace(/\{k\}/g,kids.length>1?'자식들':'자식')}</p>`:'';
   }
@@ -2830,7 +2832,7 @@ const V1120SEC=[['🆕 카드',[
       <h1 style="color:${c.color}">${esc(c.name||careerLine(c))}</h1>
       ${c.name?`<div class="mono small" style="color:${c.color}">${careerLine(c)}</div>`:''}
       ${df?`<div><span class="chip" style="color:#c25050;border-color:#c25050">뒤틀림 · ${esc(df.n)}</span></div>`:''}
-      ${E.bondMarried(c)?`<div><span class="chip">가족 · ${esc(c.bond.name)}${c.distForm?' (당신을 알아보지 못한다)':''}</span></div>`:''}
+      ${E.bondMarried(c)?`<div><span class="chip">가족 · ${esc(c.bond.name)}${c.distForm&&!c.bond.back?' (당신을 알아보지 못한다)':''}</span></div>`:''}
       ${c.bond&&c.bond.st==='lost'&&c.bond.name?`<div><span class="chip">가족 · ${esc(c.bond.name)} (${c.bond.dieBy==='age'?'수명을 다해 세상을 떠났다':c.bond.dieBy==='left'?'원망 속에 곁을 떠났다':c.bond.dieBy==='choice'?'인간으로 눈을 감았다':'세상을 떠났다'}${c.bond.dieYear?' · '+c.bond.dieYear+'년차':''})</span></div>`:''}
       ${E.isWs(c)&&(c.gear.weapon||c.gear.armor)?`<div class="row" style="gap:6px;flex-wrap:wrap">${[c.gear.weapon,c.gear.armor].filter(Boolean).map(g=>`<span class="chip">공방 ${g.slot==='weapon'?'무기':'방어구'} · ${esc(g.n)}</span>`).join('')}</div>`:''}
       ${(c.bond&&(c.bond.kids||[]).length)?`<div class="row" style="gap:6px;flex-wrap:wrap">${c.bond.kids.map(k=>{const a=Math.max(0,G.year-k.born);if(k.dead)return `<span class="chip" style="opacity:.75">아이 · ${esc(k.n)} (${k.dead==='old'?'수명을 다해 세상을 떠났다':k.dead==='left'?'원망 속에 곁을 떠났다':(k.dead==='herm'?'지령 끝에 잃었다':'토벌 의뢰에서 쓰러졌다')}${k.dieYear?' · '+k.dieYear+'년차':''})</span>`;return `<span class="chip">아이 · ${esc(k.n)} ${a}세${a>=CFG.bond.kid.adult?' · '+esc((D.bond.kidJobs.find(j=>j.k===k.job)||{}).l||"자기 길을 간다"):''}</span>`}).join('')}</div>`:''}
@@ -2875,7 +2877,7 @@ const V1120SEC=[['🆕 카드',[
   const shPlain=t=>String(t).replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
   function shFamily(c){
     const b=c.bond,o=[];if(!b)return o;
-    if(E.bondMarried(c))o.push(`가족 · ${b.name}${c.distForm?' (당신을 알아보지 못한다)':''}`);
+    if(E.bondMarried(c))o.push(`가족 · ${b.name}${c.distForm&&!b.back?' (당신을 알아보지 못한다)':''}`);
     else if(b.st==='lost'&&b.name)o.push(`가족 · ${b.name} (${b.dieBy==='age'?'수명을 다해 세상을 떠났다':b.dieBy==='left'?'원망 속에 곁을 떠났다':b.dieBy==='choice'?'인간으로 눈을 감았다':'세상을 떠났다'}${b.dieYear?' · '+b.dieYear+'년차':''})`);
     for(const k of b.kids||[]){if(k.pend)continue;const a=Math.max(0,G.year-k.born);
       o.push(k.dead?`아이 · ${k.n} (${k.dead==='old'?'수명을 다해 세상을 떠났다':k.dead==='left'?'원망 속에 곁을 떠났다':(k.dead==='herm'?'지령 끝에 잃었다':'토벌 의뢰에서 쓰러졌다')}${k.dieYear?' · '+k.dieYear+'년차':''})`:`아이 · ${k.n} ${a}세${a>=CFG.bond.kid.adult?' · '+((D.bond.kidJobs.find(j=>j.k===k.job)||{}).l||"자기 길을 간다"||''):''}`)}
@@ -2994,7 +2996,7 @@ const V1120SEC=[['🆕 카드',[
     const lead=((q('p.lead')||{}).textContent||'').trim(),m=lead.match(/^.*?[.!?…](?=\s|$)/),quote=m?m[0]:lead.slice(0,70);
     const n_=v=>(v||0).toLocaleString('ko-KR'),R=c.rs||{},st=c.stats||{},pk=c.pact||{};
     const kv=(l,v)=>`<div class="sk"><span>${l}</span><b>${v}</b></div>`;
-    const tags=(arr,cl)=>arr.map(x=>`<span class="stg ${cl}">${esc(x.n)} ${pk[x.id]}/${K.cap}</span>`).join('');
+    const tags=(arr,cl)=>arr.map(x=>`<span class="stg ${cl}">${esc(x.n)} ${pk[x.id]}/${x.max||K.cap}</span>`).join('');
     const cs=K.cons.filter(x=>pk[x.id]),bs=K.buffs.filter(x=>pk[x.id]);
     const names=[...new Set(c.beaten||[])].map(id=>D.enemies[id]&&D.enemies[id].n).filter(Boolean),shown=names.slice(0,14);
     const el=document.createElement('div');el.id='endSum';
@@ -3113,7 +3115,7 @@ const V1120SEC=[['🆕 카드',[
       ${mini.length?`<div class="row between"><span>쓰러뜨린 이름난 상대</span><b class="mono">${mini.join(' · ')}</b></div>`:''}
       <p class="small dim">${line}</p></div>
     ${(()=>{const K=CFG.infinite.pact,pk=c.pact||{},cs=K.cons.filter(x=>pk[x.id]),bs=K.buffs.filter(x=>pk[x.id]);if(!cs.length&&!bs.length)return '';
-      const chip=(x,cl)=>`<span class="chip" style="color:${cl};border-color:${cl}">${esc(x.n)} ${pk[x.id]}/${K.cap}</span>`;
+      const chip=(x,cl)=>`<span class="chip" style="color:${cl};border-color:${cl}">${esc(x.n)} ${pk[x.id]}/${x.max||K.cap}</span>`;
       return `<div class="panel stack" style="gap:8px"><span class="eyebrow">제약과 버프</span>${cs.length?`<div class="stack" style="gap:4px"><span class="small dim">치른 것</span><div class="row" style="gap:6px;flex-wrap:wrap">${cs.map(x=>chip(x,'#e07a7a')).join('')}</div></div>`:''}${bs.length?`<div class="stack" style="gap:4px"><span class="small dim">얻은 것</span><div class="row" style="gap:6px;flex-wrap:wrap">${bs.map(x=>chip(x,'var(--gold)')).join('')}</div></div>`:''}</div>`})()}
     <div class="panel stack" style="gap:6px"><span class="eyebrow">전투 기록</span>${(()=>{const n_=v=>(v||0).toLocaleString('ko-KR'),R=c.rs||{},rw=(l,v)=>`<div class="row between"><span>${l}</span><b class="mono">${v}</b></div>`;return rw('입힌 피해',n_(R.dealt))+rw('받은 피해',n_(R.taken))+rw('총 회복량',n_(R.heal))+rw('건 디버프',n_(R.debuff))+rw('얻은 버프',n_(R.buff))+rw('받은 디버프',n_(R.debuffTaken))})()}</div>`;
   }
