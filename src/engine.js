@@ -507,6 +507,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(ch.pact)for(const x of CFG.infinite.pact.buffs)if(x.max&&(ch.pact[x.id]||0)>x.max)ch.pact[x.id]=x.max;   // 2026-12-08: 선공의 권리·되감기를 3번 이상 쌓은 저장은 2번으로
     /* 2026-12-08: 조직을 고르기 전에 무작위 조직에 먼저 들어가 다른 조직의 책장을 받은 저장(검계를 골랐는데 흑운회 책장) — 지금 조직 책장의 같은 자리 카드로 바꾼다 */
     {const F_=ch.aff&&CFG.syn[ch.aff.name]&&D.fingers[ch.aff.name],own=F_&&F_.pack;if(own&&Array.isArray(ch.deck))for(const o of (D.orgs.syn||[])){if(o===ch.aff.name)continue;const P_=(D.fingers[o]&&D.fingers[o].pack)||[];ch.deck=ch.deck.map(id=>{const i=P_.indexOf(id);return i>=0&&own[i]?own[i]:id})}}
+    /* 2026-12-08: 다른 소속의 전용 책장을 쓴 채 새 소속에 들어간 저장(G사인데 W사 책장 등)은 한 번만 소속 전 덱으로 돌린다 (그 뒤 보관함에서 직접 꺼내 쓰는 것은 그대로 둔다) */
+    if(ch.aff&&!(ch.flags&&ch.flags.opFix)&&(ch.packs||[]).length){(ch.flags=ch.flags||{}).opFix=1;leaveOrgPack(ch,ch.aff.name,null)}
     if(ch.packKind==='basic'||(ch.packs||[]).some(p=>p.k==='basic'))return;
     ch.packKind=ch.packKind||(ch.deckLocked||ch.cardMoney?'special':'origin');
     ch.packName=ch.packName||(ch.packKind==='special'?'전용 카드팩':'출신 카드팩');
@@ -547,12 +549,31 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   }
   function switchPack(ch,i){
     if(packCan(ch,i)!=='ok')return false;
+    return swapPack(ch,i);
+  }
+  function swapPack(ch,i){
     const ps=ch.packs,t=ps[i],cur=packSnap(ch),fx=ch.deck.filter(id=>D.cards[id].fixed);
     ps.splice(i,1);ps.push(cur);
     ch.deck=t.deck.filter(id=>!D.cards[id].fixed).concat(fx);ch.side=t.side.filter(id=>!D.cards[id].fixed);ch.extra=t.extra.slice();
     ch.deckLocked=t.deckLocked;ch.cardMoney=t.cardMoney;ch.orgPack=t.orgPack;ch.finalGiven=t.finalGiven;ch.packName=t.n;ch.packKind=t.k||'origin';
     while(ch.deck.length>deckMax(ch)){const k=ch.deck.map(id=>D.cards[id].fixed).lastIndexOf(false);if(k<0)break;(ch.side=ch.side||[]).push(ch.deck.splice(k,1)[0])}
     syncPackFlags(ch);
+    return true;
+  }
+  /* 소속 전용 책장의 주인: 날개·협회 책장은 orgPack, 조직(검계·흑운회 등) 책장은 이름("○○ 전용 카드팩")으로 알아본다 */
+  const ORGNAMES=new Set(Object.values(D.orgs||{}).flat());
+  const packOrg=(op,n)=>op||((n||'').endsWith(' 전용 카드팩')&&ORGNAMES.has(n.slice(0,-7))?n.slice(0,-7):null);
+  /* 다른 소속의 전용 책장을 쓰던 채로 새 소속에 들어가면(해고·탈퇴 뒤 재입사 등) 그 책장은 카드팩 보관함으로 보내고, 소속 전에 쓰던 덱으로 돌아간다.
+     예전 책장을 그대로 두면 G사에서 W사 충전 카드를 쓰는 것처럼 규칙이 맞지 않는 덱이 남는다. 보관함에서 다시 꺼내 쓰는 것은 막지 않는다 */
+  function leaveOrgPack(ch,name,chips){
+    const op=packOrg(ch.orgPack,ch.packName);if(!op||op===name||distLock(ch)||ch.sis)return false;
+    const ps=ch.packs||[],key=a=>a.filter(id=>!D.cards[id].fixed).sort().join(),cur=key(ch.deck);let i=-1;
+    /* 예전 저장은 '이전 덱' 자리에 소속 책장이 그대로 들어가 있을 수 있어, 지금 책장과 같은 덱은 건너뛰고 기본 카드팩으로 간다 */
+    for(let k=ps.length-1;k>=0;k--)if(ps[k].k!=='basic'&&!packOrg(ps[k].orgPack,ps[k].n)&&key(ps[k].deck)!==cur){i=k;break}
+    if(i<0)i=ps.findIndex(p=>p.k==='basic');
+    if(i<0||!swapPack(ch,i))return false;
+    ch.offers=[];ch.picks=[];
+    chips&&chips.push(`${op} 전용 책장은 카드팩 보관함으로 · ${ch.packName}(으)로 돌아간다 (보관함에서 다시 꺼낼 수 있다)`);
     return true;
   }
   /* 히든 보스 전용 책장: 받으면 덱이 통째로 바뀌고 영구 고정, 거절하면 지금 덱 유지 (이전 덱은 카드팩 보관함에 남는다) */
@@ -1184,7 +1205,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const ids=(C_.finalRow?rows.slice(0,-1):rows).flat();
     /* R사 날개: 팀 전용 책장은 통째로 강제하지 않고 받을지 고르게 한다(거절하면 지금 덱 유지, 이전 덱은 카드팩 보관함) */
     if(ch.aff.name==='R사 날개'&&ch.rteam&&!ch.packOffer){ch.packOffer={n:ch.rteam+' 전용 책장',cards:ids.slice(),relic:'R사 날개 · '+ch.rteam,cm:true,orgPack:ch.aff.name};out.push(`전용 카드팩 · ${ch.rteam} 책장 ${ids.length}장 · 받을지 고른다 (받으면 덱이 통째로 바뀌고 이후 카드는 얻지 못하고 대신 돈 · 거절하면 지금 덱 유지)`);return}
-    ch.deck=ids.concat(ch.deck.filter(id=>D.cards[id].fixed));ch.side=[];ch.offers=[];ch.picks=[];stashPack(ch,ch.aff.name+' 전용 카드팩');ch.extra=[];ch.packOffer=null;ch.cardMoney=true;ch.orgPack=ch.aff.name;
+    stashPack(ch,ch.aff.name+' 전용 카드팩');ch.deck=ids.concat(ch.deck.filter(id=>D.cards[id].fixed));ch.side=[];ch.offers=[];ch.picks=[];ch.extra=[];   /* 2026-12-08: 보관이 덱 교체보다 먼저 (전에는 바뀐 덱이 '이전 덱'으로 보관됐다) */ch.packOffer=null;ch.cardMoney=true;ch.orgPack=ch.aff.name;
     out.push(`전용 카드팩 · ${ch.aff.name} ${ids.length}장 (덱이 통째로 바뀐다 · 이후 카드는 얻지 못하고 대신 돈 · 이전 덱은 가방의 카드팩 보관함에 남는다)`);
   }
   const assocOf=ch=>ch.assocName||(ch.aff&&ch.aff.type==='assoc'?ch.aff.name:null);
@@ -1283,6 +1304,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     ch.aff={type:J.type,name};(ch.affLog=ch.affLog||[]).includes(name)||ch.affLog.push(name);chips.push(((D.fingers[name]&&D.fingers[name].kind)||T.affTypes[J.type]||'소속')+' · '+name);
     if(isN(ch)&&ch.gear.aug&&(ch.gear.aug.kind||'의수')==='의수'&&!/^ws_/.test(ch.gear.aug.id||'')){chips.push(`의체를 버린다 · ${ch.gear.aug.n} → 보관함`);unequip(ch,'aug')}
     ch.fi=undefined;ch.fr=null;ch.pp=0;ch.promos=0;ch.strikes=0;
+    leaveOrgPack(ch,name,chips);
     /* 동부 출신 외곽 생존자가 N사 날개에 들어가면 못 대신 전용 키워드 '운명': 모든 판정(사건 판정 · 전투 명중·회피 굴림) +fate */
     if(isN(ch)&&isEastOuter(ch)&&!ch.fate){ch.fate=true;addStats(ch.stats,{check:CFG.nWing.fate});(ch.relics=ch.relics||[]).push('운명');chips.push(`운명 · 모든 판정 +${CFG.nWing.fate} (사건 판정 · 전투 명중·회피)`);chips.push(`운명 · 못이 ${CFG.nail.autoAt}개 쌓이면 자동으로 흐트러짐으로 바뀐다`)}
     if(noFixer(ch)&&ch.licensed){ch.licensed=false;ch.title=null;chips.push(`해결사 자격 반납 · ${T.affTypes[ch.aff.type]}은(는) 해결사를 겸할 수 없다`)}
