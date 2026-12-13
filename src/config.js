@@ -166,7 +166,7 @@ export const CFG = {
   escort: {chance: 35, gap: 6, money: 300, moneyPer: 100,
     kinds: {fighter: ['hyeolgwi', 'east', 'highfixer', 'lake', 'blade', 'awl', 'ring', 'kuro', 'finger'], support: ['office', 'assoc', 'wing', 'pointer'], guard: ['thumb', 'middle', 'hcorp']},
     fighter: {base: 6, per: 2, rand: 4}, support: {shield: 12, shieldPer: 4, heal: 4, healPer: 1}, guard: {cut: 35, cutPer: 4, cutMax: 70, counter: 5, counterPer: 2}},
-  bond: {famChance: 35 /* 가족이 있으면 해마다 이 % 확률로 가족 사건(fam)이 먼저 나온다(1막·2막) */, partner: {gap: 10 /* 붉은 머리 인연: 만난 뒤 이 해가 지나면 상대가 1급이 되어 특색을 받는다 */, deedEvery: 10 /* 이후 이 해마다 특색 해결사의 행적 */}, sweetEvery: 7, sweetEvery2: 12, routes: ['office', 'assoc', 'wing', 'freelance', 'finger', 'thumb', 'pointer', 'middle', 'ring', 'kuro', 'blade', 'awl'], from: 11, by: 24 /* 24년차(40세)까지 못 만났으면 이후 해는 일상 사건 확률과 무관하게 만난다 */, meetChance: 90, gap: [3, 4], steps: 3, die: 4, ok: [3, 4], marryNeed: 5 /* 청혼 판정: 1d4 + 쌓은 인연(인연 이벤트 최대 3 + '인연을 더 쌓는다' 성공 횟수)이 5 이상이면 결혼 */, tries: 2, waitDc: 24, waitDie: 60 /* 청혼을 미루는 "기다린다": 보정 없이 1d60이 waitDc 이상이면 기회를 쓰지 않는다 */,
+  bond: {distGlimpse: {every: 6, chance: 70, after: 4} /* 뒤틀린 인연: 뒤틀려 있는 동안 every년마다 chance%로 멀리서 본 장면, 놓아 준 뒤 after년부터 뒷이야기 (장면마다 한 번) */, famChance: 35 /* 가족이 있으면 해마다 이 % 확률로 가족 사건(fam)이 먼저 나온다(1막·2막) */, partner: {gap: 10 /* 붉은 머리 인연: 만난 뒤 이 해가 지나면 상대가 1급이 되어 특색을 받는다 */, deedEvery: 10 /* 이후 이 해마다 특색 해결사의 행적 */}, sweetEvery: 7, sweetEvery2: 12, routes: ['office', 'assoc', 'wing', 'freelance', 'finger', 'thumb', 'pointer', 'middle', 'ring', 'kuro', 'blade', 'awl'], from: 11, by: 24 /* 24년차(40세)까지 못 만났으면 이후 해는 일상 사건 확률과 무관하게 만난다 */, meetChance: 90, gap: [3, 4], steps: 3, die: 4, ok: [3, 4], marryNeed: 5 /* 청혼 판정: 1d4 + 쌓은 인연(인연 이벤트 최대 3 + '인연을 더 쌓는다' 성공 횟수)이 5 이상이면 결혼 */, tries: 2, waitDc: 24, waitDie: 60 /* 청혼을 미루는 "기다린다": 보정 없이 1d60이 waitDc 이상이면 기회를 쓰지 않는다 */,
     marry: {maxHp: 8, mindMax: 6, check: 2}, yearMind: 1, saveMind: 10, lossMind: 5, leaveMind: 2, loveMind: 2,
     /* 결혼 뒤: 금기를 저지른 다음 해부터 해마다 dieChance% 배우자가 세상을 떠난다(최대 정신력 −lossMind). 아이: kid.from년 뒤부터 해마다 chance%, 최대 max명, 간격 gap년, 태어나면 최대 정신력 +mind. adult살이 되면 사무소·해결사·협회 중 한 곳에 들어간다 */
     /* 히든 인연(상대가 처음부터 2~1급 해결사): 해결사 등록자가 rank급 이하일 때 만남이 열리면 chance% 확률로 이 길이 된다 */
@@ -237,6 +237,17 @@ export const CFG = {
   taboo: {execNail: 10, markAt: 3, nailAt: 3, execDmg: 8, execPer: 2, execHeal: 6} /* 금기사냥꾼 패시브: 금기 표식(표식 markAt개부터, 못 nailAt 이상인 적에게 표식 수만큼 추가 피해) · 집행(적의 못이 execNail에 닿는 순간 확정 일격 execDmg+표식×execPer, HP execHeal 회복, 라운드당 1회) */,
   /* S사 날개(2026-12-06): 날개 입사에 성공하면 이 확률(%)로 S사의 서신이 함께 온다. 검계와 얽힌 사람(소속 이력 · 배신)은 받지 못한다 */
   sCorp: {name: 'S사 날개', chance: 20, sal: {start: 5, max: 10, mul: 0.5}, first: 2},   // 살 당파: 살 0~max(시작 start, 적중 +1 · 피격 −1), 곰 사냥 카드 +살×mul · 범 사냥 카드 +(max−살)×mul (적중마다), 전투 첫 적중에 출혈 +first(선제)
+  /* 새 날개 4곳 (2026-12-10): 날개마다 전투 자원 하나. 카드 필드 wGain(내면 자원 +) · wUse(내면 자원 소모, 99=전부) + wPer(소모 1당 적중마다 고정 피해) · wMark(Q사: 적중 시 상대에게 글리프)
+     T 시간 빚: 빚이 있는 동안 공격 피해 +floor(빚×dmgPer) · 라운드 끝에 limit을 넘으면 넘은 1당 HP −hurt(1 아래로는 안 내려간다), 빚은 limit으로 줄어든다
+     X 경도: 맞을 때마다 +hit, 받는 피해 −floor(경도×cut)(최대 cutMax) · Q 글리프: 상대에게 쌓이고 step마다 curse를 차례로 건다(다 지우면 처음부터 다시)
+     P 접힌 공간: 라운드 시작마다 보호막 +접힌 공간×shield
+     밸런스(2026-12-10, 무작위 자동 전투 · 25년차 · 강적 6종): W사 12.3% · N사 8.8% · T 11.8% · X 14.7% · Q 16.0% · P 14.2% */
+  newWing: {
+    t: {name: 'T사 날개', res: '시간 빚', verb: '갚는다', max: 10, limit: 6, hurt: 2, dmgPer: 0.5, brief: '시간 빚: 빌리는 카드로 강하게 치고(빚 2당 피해 +1), 갚는 카드로 고정 피해 · 라운드 끝에 빚이 6을 넘으면 넘은 만큼 HP를 잃는다'},
+    x: {name: 'X사 날개', res: '경도', verb: '깨뜨린다', max: 10, hit: 1, cut: 0.2, cutMax: 2, brief: '경도: 막거나 맞으면 쌓이고 받는 피해가 준다 · 깨뜨리는 카드는 경도를 고정 피해로 바꾼다'},
+    q: {name: 'Q사 날개', res: '글리프', verb: '지운다', max: 9, step: 3, curse: [{nm: '약화', k: 'warp', kn: '왜곡', n: 4}, {nm: '속박', k: 'chain', kn: '사슬', n: 4}, {nm: '침묵', k: 'stagger', kn: '흐트러짐', n: 6}], brief: '글리프: 적중하면 상대에게 새겨지고 3마다 약화 → 속박 → 침묵 · 지우는 카드는 글리프를 고정 피해로 바꾼다'},
+    p: {name: 'P사 날개', res: '접힌 공간', verb: '펼친다', max: 5, shield: 1, brief: '접힌 공간: 쌓아 두면 라운드 시작마다 보호막 · 펼치는 카드는 접힌 공간을 고정 피해로 바꾼다'},
+  },
   nWing: {name: 'N사 날개', atk: 2, eva: 2, spd: 2, augDmg: 3, fate: 10, eastNail: 3 /* 동부 출신은 운명과 함께 못도 적중마다 이만큼 건다(전에는 0) */, eastTitle: '금기사냥꾼', tbRank: 3 /* 금기사냥꾼은 해결사 3급으로 시작한다 */, tbBody: {maxHp: 30, atk: 3, spd: 1} /* N사 육체 시술(의체 아님)로 강화된 몸 */, brand: 1 /* 낙인: 금기 사냥팀에 들어가면 못 적중이 이만큼 더 강해진다 */},
   /* N사 날개 · 못(상대에게 쌓임, 최대 cap): 적중마다 hit(의체 적은 augHit). 3·4코스트 망치 카드가 못을 모두 흐트러짐으로 바꾼다 (nailBurst.mul배).
      흐트러짐: 단계(stages)마다 상대의 명중 −hit · 주는 피해 −dmg · 받는 피해 +take, 라운드 끝에 decay씩 줄고, stun(적 등급별) 이상이면 다음 라운드 기절 */
