@@ -1901,6 +1901,39 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const capView=o=>{if(typeof o==='string'){let t=o;for(const [a,b] of CAPSUB)t=t.replace(a,b);return t}if(Array.isArray(o))return o.map(capView);if(o&&typeof o==='object'){const r={};for(const k of Object.keys(o))r[k]=k==='fx'||k==='check'?o[k]:capView(o[k]);return r}return o};
   function lakeYear(G){const r=lakeYear0(G);return r&&r.type!=='fight'&&G.ch.lake&&G.ch.lake.captain?capView(r):r}
   /* 선원 모집: 선원이 crewMax명보다 적고 모집 간격이 지났으면 나온다. 무한 모드의 가속(조용한 해)에서도 같은 사건을 쓴다 */
+  /* P사 날개 전용 이야기 (2026-12-14): 과장(CFG.pCorp.need)부터 16구 뒷골목 라만차랜드 조사 → 해결사 고용 → 구역 1~3 장치 → 구역 4 핵 → 기술 개발.
+     ch.pR = {st:'later'|'hire'|'area'|'keep'|'dev'|'done'|'end', next, a(구역 0~2), crew, wait(이겨야 하는 적 id), core:'full'|'shard'} */
+  const pOn=ch=>!!(CFG.pCorp&&ch.aff&&ch.aff.name===CFG.pCorp.name&&!ch.job&&!ch.distForm);
+  function pRouteEvent(G){
+    const ch=G.ch,P=CFG.pCorp,Z=D.pRoute,y=G.year;if(!Z||!pOn(ch))return null;
+    let R=ch.pR;
+    if(!R||R.st==='later'){
+      if(!R&&(ch.fi??-1)<P.need)return null;if(R&&y<R.next)return null;const O=Z.open;
+      return {t:O.t,x:R?O.again:O.x,c:[{l:O.a,h:O.ah,ok:{t:O.at,fx:{pRoute:'accept'}}},{l:O.b,h:R?O.bh2:O.bh,ok:{t:O.bt,fx:{pRoute:'later'}}}]}}
+    if(R.st==='end'||R.st==='done'||y<(R.next||0))return null;
+    const fl=t=>String(t||'').replace('{n}',R.crew||0).replace('{b}',P.crewCheck);
+    if(R.st==='hire'){const H=Z.hire,c=[];
+      for(const h of P.hire)if((ch.money||0)>=h.cost)c.push({l:H[h.k].l,h:h.crew?`${money(h.cost)} · 해결사 ${h.crew}명이 구역 조사와 전투를 돕는다`:'돈이 들지 않는다 · 혼자 조사한다',ok:{t:H[h.k].t,fx:{pRoute:'hire',pHire:h.k}}});
+      return {t:H.t,x:H.x,c}}
+    if(R.st==='area'){const A=Z.areas[R.a||0],foe=['pr_barber','pr_priest','pr_bag'][R.a||0],last=R.a===2?'pr_bag2':foe,cr=R.crew?' · '+fl(Z.crewH):'';
+      const fight={combat:foe,pRoute:'fight',pWait:last};if(R.a===2)fight.combatQ=['pr_bag2'];
+      const c=[{l:A.fight,h:Z.fightH+(R.a===2?' · 두 번 연달아 싸운다':'')+cr,ok:{t:A.fightT,fx:fight}}];
+      if(R.crew)c.push({l:A.sneak,h:fl(Z.sneakH),check:{s:'spd',dc:Math.max(20,55-R.crew*P.crewCheck)},ok:{t:A.sneakT,fx:{pRoute:'skip'}},fail:{t:A.sneakF,fx:Object.assign({},fight)}});
+      return {t:A.t,x:A.x,c}}
+    if(R.st==='keep'){const K=Z.keep,cr=R.crew?' · '+fl(Z.crewH):'';
+      return {t:K.t,x:K.x,c:[{l:K.a,h:K.ah+cr,ok:{t:K.at,fx:{combat:'pr_keeper',pRoute:'fight',pWait:'pr_keeper'}}},
+        {l:K.b,h:K.bh,check:{s:'eva',dc:50},ok:{t:K.bt,fx:{pRoute:'shard'}},fail:{t:K.bf,fx:{pRoute:'shard',hp:-15}}},
+        {l:K.c,h:K.ch,ok:{t:K.ct,fx:{pRoute:'leave',check:2}}}]}}
+    if(R.st==='dev'){const V=Z.dev,f=R.core==='full',X=pDevFx(f);
+      return {t:V.t,x:V.x+(f?' '+V.full:''),c:V.opts.map(o=>({l:o.l,h:X[o.k].h,ok:{t:o.t,fx:Object.assign({pRoute:'dev'},X[o.k].fx)}}))}}
+    return null}
+  const pDevFx=full=>({armor:{fx:{maxHp:full?20:12,eva:2}},step:{fx:{spd:full?3:2,atk:full?3:2}},vault:{fx:{atk:1,check:full?6:4}}});
+  for(const v of Object.values(pDevFx(true)).concat(Object.values(pDevFx(false))))v.h=Object.entries(v.fx).map(([k,n])=>`${{maxHp:'최대 HP',eva:'회피',spd:'속도',atk:'공격',check:'사건 판정'}[k]} +${n}`).join(' · ')+' (영구)';
+  /* 구역 전투에서 이기면 다음 구역으로 (이기지 못하고 끝나면 이듬해 같은 구역이 다시 나온다) */
+  function pRouteWin(ch,id,chips){const R=ch.pR,P=CFG.pCorp,Z=D.pRoute;if(!R||R.wait!==id)return;R.wait=null;
+    if(R.st==='area'){chips.push(Z.areas[R.a||0].done);pCrewLoss(ch,chips);R.a=(R.a||0)+1;if(R.a>=3)R.st='keep'}
+    else if(R.st==='keep'){chips.push(Z.keep.done);R.core='full';R.st='dev';R.next=(ch.year||0)+P.devGap}}
+  function pCrewLoss(ch,chips){const R=ch.pR;if(R.crew>0&&d(100)<=CFG.pCorp.lose){R.crew--;chips.push(D.pRoute.lose.replace('{n}',R.crew))}}
   function lakeCrewEvent(G){
     const ch=G.ch,Lk=D.lake;if(!Lk||!Lk.crew||!lakeOn(ch)||ch.distForm)return null;const L=ch.lake=ch.lake||{};if(!L.captain)return null;
     const crew=L.crew=L.crew||[];if(crew.length>=CFG.lake.crewMax||G.year<(L.crewAt||0))return null;
@@ -3778,6 +3811,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     {const hv=hwYear(G);if(hv)return {type:'event',ev:hv}}
     /* H사 홍원 가문 안에서 사는 동안은 도시의 일반 사건 대신 홍원의 한 해 사건이 온다 */
     if(ch.hw&&!ch.hw.out&&!ch.hw.done&&D.hwYearly&&D.hwYearly.length){const used=ch.hw.yUsed=ch.hw.yUsed||[];const rt=ch.hw.beast?'beast':'cand',pool=D.hwYearly.map((_,i)=>i).filter(i=>!D.hwYearly[i].only||D.hwYearly[i].only===rt);let left=pool.filter(i=>!used.includes(i));if(!left.length){ch.hw.yUsed=[];left=pool}const i=one(left);ch.hw.yUsed.push(i);return {type:'event',ev:D.hwYearly[i]}}
+    {const pr=pRouteEvent(G);if(pr)return {type:'event',ev:pr}}   // P사 조사 줄기는 날개 특이점 사건보다 먼저 (구역 사이는 CFG.pCorp.gap해)
     if(D.corp){const ce=corpEvent(G);if(ce)return {type:'event',ev:ce}}
     {const sb=distStableEvent(G);if(sb)return {type:'event',ev:sb}}
     {const gv=bmGlitchEvent(G);if(gv)return {type:'event',ev:gv}}
@@ -3995,6 +4029,15 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.bondMeet){ch.bond={st:'pick',route:fx.bondMeet,variant:fx.bondVariant||0,name:'',step:0,tries:0,love:0};ch.bondPick=true;chips.push('인연 · 동반자의 이름을 정한다')}
     if(fx.bondDecline)ch.bond={st:'declined'};
     if(fx.bmDecline){ch.flags=ch.flags||{};ch.flags.bmStage=1;ch.bmNext=(ch.year||0)+3;chips.push('3년 뒤 다른 사람을 만날 수 있다')}
+    if(fx.pRoute){const P=CFG.pCorp,y=ch.year||0,k=fx.pRoute;let R=ch.pR;
+      if(k==='accept'){ch.pR={st:'hire',next:y+P.gap,crew:0};chips.push('P사 · 16구 조사 책임자로 지명되었다')}
+      else if(k==='later'){ch.pR=R&&R.st==='later'?{st:'end'}:{st:'later',next:y+3}}
+      else if(R&&k==='hire'){const h=P.hire.find(x=>x.k===fx.pHire)||P.hire[P.hire.length-1];ch.money=Math.max(0,(ch.money||0)-h.cost);R.crew=h.crew;R.st='area';R.a=0;R.next=y+P.gap;chips.push(h.crew?`해결사 ${h.crew}명 고용 · −${money(h.cost)}`:'혼자 조사한다')}
+      else if(R&&k==='fight'){R.wait=fx.pWait;R.next=y+P.gap}
+      else if(R&&k==='skip'){chips.push(D.pRoute.areas[R.a||0].done);pCrewLoss(ch,chips);R.a=(R.a||0)+1;if(R.a>=3)R.st='keep';R.next=y+P.gap}
+      else if(R&&k==='shard'){R.core='shard';R.st='dev';R.next=y+P.devGap;chips.push('핵 조각을 기록 보관부에 넘겼다')}
+      else if(R&&k==='leave'){R.st='done';chips.push('라만차랜드 조사 보고서를 냈다')}
+      else if(R&&k==='dev'){R.st='done';const T_=D.pRoute.dev.title;ch.titles=ch.titles||[];if(!ch.titles.includes(T_)){ch.titles.push(T_);(ch.titleLog=ch.titleLog||[]).push(T_);chips.push('칭호 · '+T_)}}}
     if(fx.bondGlimpse&&ch.bond){const b=ch.bond,Gc=BD.distGlimpse||{};if(fx.bondGlimpse==='after')b.dga=(b.dga||0)+1;else b.dgi=(b.dgi||0)+1;b.dgN=(ch.year||0)+(Gc.every||6)}
     if(fx.bondDist&&ch.bond){const b=ch.bond;if(fx.bondDist==='seen'){b.dist='seen';b.dgN=null}else{b.dist='done';if(fx.bondDist==='back'){b.back=1;b.next=Math.max(b.next||0,(ch.year||0)+1);chips.push(`${b.name||'인연'} · 인연이 다시 이어졌다`)}else{b.st='left';b.dgN=null;chips.push(`${b.name||'인연'} · 인연을 놓아 주었다`)}}}
     if(fx.bondDeath&&ch.bond&&ch.bond.st==='married'){bondDeath(ch,chips);ch.bond.dieBy=fx.bondDie||'risk';ch.bond.dieYear=ch.year||0}
@@ -4223,6 +4266,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     {const FK=ch.sis&&D.sisyphus.firstKill&&D.sisyphus.firstKill[C.id];   /* 구역 보스는 처음 꺾을 때만 고급 재료·점수·칭호를 따로 준다 */
       if(FK){const kl=ch.sis.kills=ch.sis.kills||{};if(!kl[C.id]){kl[C.id]=1;sisMat(ch,FK.mat,FK.n);ch.sis.pts+=FK.pts;chips.push(FK.t,`${D.sisyphus.mats[FK.mat].n} ${FK.n}`,`고객 점수 +${FK.pts}`);
         ch.titles=ch.titles||[];if(!ch.titles.includes(FK.title)){ch.titles.push(FK.title);(ch.titleLog=ch.titleLog||[]).push(FK.title);chips.push('칭호 · '+FK.title)}sisGradeUp(ch,chips)}}}
+    if(ch.pR&&ch.pR.wait===C.id)pRouteWin(ch,C.id,chips);
     if(C.id==='sis_warden'&&ch.sis){ch.sis.brideKill=1}   /* 사냥에서 간수를 꺾으면 신부가 나타나 즉사시키고 1턴 되돌린다 */
     const sisTitle=t=>{ch.titles=ch.titles||[];if(!ch.titles.includes(t)){ch.titles.push(t);(ch.titleLog=ch.titleLog||[]).push(t);chips.push('칭호 · '+t)}};
     if(C.id==='sis_warden_final'&&ch.sis){ch.sis.wardenDone=1;chips.push(D.sisyphus.collapse.warden.win);sisTitle('간수를 꺾은 손님')}
@@ -4309,7 +4353,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const laevFrac=w=>w&&LAEV_F[w.id]!=null?LAEV_F[w.id]:null;
   const laevState=w=>{const f=laevFrac(w);return f==null?null:f>=0.5?'open':'sealed'};
   const isBlue=X=>X.flame>0&&(X.blue||X.flame>=CFG.laev.blueAt);
-  const snap=C=>{const f=X=>({tDebt:X.wing==='t'?X.wres||0:0,xHard:X.wing==='x'?X.wres||0:0,pFold:X.wing==='p'?X.wres||0:0,glyph:X.glyph||0,melody:X.melody||0,hunger:X.hunger||0,hp:Math.max(0,X.hp),bleed:X.bleed,rupture:X.rupture,breath:X.breath,burn:X.burn||0,vt:X.vtStack||0,ink:X.ink||0,obey:X.obey||0,flame:X.flame||0,nail:X.nail||0,stagger:X.stagger||0,stunned:!!X.stunned,work:X.work||0,blue:isBlue(X),echo:X.echo||0,ledger:X.ledger||0,prescript:X.prescript||0,warp:X.warp||0,shock:X.shock||0,chain:X.chain||0,web:X.web||0,mk:X.mk||0,grudge:X.grudge||0,shield:X.shield||0,matc:X.matc||0,mat:X.mat||0,wecho:X.wecho||0,revenge:X.revenge||0,revMul:X.revMul||0,presc:X.presc||0,serum:X.serum||0,ammo:X.ammo||0,manner:X.manner||0,mannerPer:X.mannerPer||0,disp:X.disp||0,sealMark:X.sealMark||0,accel:X.accel||0,cloud:X.cloud||0,black:X.black?1:0,harpoon:X.harpoon||0,wspear:X.wspear||0,charge:X.charge||0,sink:X.sink||0,fairy:X.fairy||0,zeal:X.zeal||0,sal:X.sal||0,imprint:X.imprint||0,cmark:X.cmark||0,dimCharge:X.dimCharge||0});return {P:f(C.P),E:f(C.E)}};
+  const snap=C=>{const f=X=>({tTime:X.wing==='t'?X.wres||0:0,slow:X.slowR||0,glyph:X.glyph||0,melody:X.melody||0,hunger:X.hunger||0,hp:Math.max(0,X.hp),bleed:X.bleed,rupture:X.rupture,breath:X.breath,burn:X.burn||0,vt:X.vtStack||0,ink:X.ink||0,obey:X.obey||0,flame:X.flame||0,nail:X.nail||0,stagger:X.stagger||0,stunned:!!X.stunned,work:X.work||0,blue:isBlue(X),echo:X.echo||0,ledger:X.ledger||0,prescript:X.prescript||0,warp:X.warp||0,shock:X.shock||0,chain:X.chain||0,web:X.web||0,mk:X.mk||0,grudge:X.grudge||0,shield:X.shield||0,matc:X.matc||0,mat:X.mat||0,wecho:X.wecho||0,revenge:X.revenge||0,revMul:X.revMul||0,presc:X.presc||0,serum:X.serum||0,ammo:X.ammo||0,manner:X.manner||0,mannerPer:X.mannerPer||0,disp:X.disp||0,sealMark:X.sealMark||0,accel:X.accel||0,cloud:X.cloud||0,black:X.black?1:0,harpoon:X.harpoon||0,wspear:X.wspear||0,charge:X.charge||0,sink:X.sink||0,fairy:X.fairy||0,zeal:X.zeal||0,sal:X.sal||0,imprint:X.imprint||0,cmark:X.cmark||0,dimCharge:X.dimCharge||0});return {P:f(C.P),E:f(C.E)}};
   /* 오랜 굶주림: HP를 회복할 때마다 스택 */
   let RS_=null;   /* 이번 전투에서 쌓는 판 전체 전투 기록(입힌·받은 피해, 회복, 버프·디버프) */
   const HG=(X,h)=>{if(h>0&&X&&X.hunger!=null)X.hunger=Math.min(CFG.hunger.max,X.hunger+h)};
@@ -4457,6 +4501,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(P.thumb)E.mannerPer=thumbPer(P);   // 예의를 지킬 것 1스택당 명중 감소는 처음부터 내 서열의 값으로 (화면 표시가 첫 서열 값으로 보이던 문제)
     const C={ch,P,E,id,echo,ally,allyFirst,penalty,duel:assocOf(ch)===CFG.duel.org?CFG.duel.dmg:0,round:0,log:[],cur:[],evs:[],logBefore:0,over:null,order:[],quiet:!!quiet,mindNote};
     C.crew=ch.lake&&ch.lake.crew?ch.lake.crew.map(m=>({role:m.role,n:m.n,die:m.die})):[];
+    if(String(id).startsWith('pr_')&&ch.pR&&ch.pR.crew>0)for(let i=0;i<ch.pR.crew;i++)C.crew.push({role:'fixer',n:`고용 해결사 ${i+1}`,die:6});   // P사 조사: 고용한 해결사가 함께 싸운다
     {const nv=C.crew.filter(m=>m.role==='navigator').length;if(nv&&C.P)C.P.eva+=CFG.lake.navEva*nv}
     {const R=ch.rs=ch.rs||{};RS_=R;let hv=P.hp;const W_=ch.beta&&CFG.beta&&CFG.beta.wound||0,h0_=hv;let lost_=0;   /* 무한 모드-베타: 이 전투에서 잃은 체력의 wound만큼은 전투 안에서 되찾을 수 없다(불순물이 된 몸은 잘 아물지 않는다) */
       Object.defineProperty(P,'hp',{get(){return hv},set(v){if(W_){if(v<hv)lost_+=hv-v;else if(v>hv)v=Math.max(hv,Math.min(v,Math.round(h0_-lost_*W_)))}if(v>hv)R.heal=(R.heal||0)+(v-hv);hv=v},enumerable:true,configurable:true})}
@@ -4484,7 +4529,6 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* 망(望): 3라운드마다 정신력을 쓰고 빛의 고리 하나가 감긴다. 최대 3망, 9라운드 이후에는 더 쓰지 않는다. 정신력이 모자라면 감기지 않는다 */
     {const SM=CFG.shinmang;if(P.sm&&C.round%SM.ringEvery===0&&P.sm.rings<P.sm.limit){const cost=SM.ringCost[P.sm.rings]||SM.ringCost[SM.ringCost.length-1];
       if(C.ch.mind-cost>=Math.max(1,mindFloor(C.ch))){C.ch.mind-=cost;P.sm.rings++;const m={t:'kw',s:`망(望) ${P.sm.rings}망 · 정신력 −${cost} (지금 ${C.ch.mind}) · 주는 피해 +${Math.round((SM.dealShin+P.sm.rings*SM.dealRing)*100)}% · 명중 +${P.sm.rings*SM.ringHit}`};if(!C.quiet){C.log.push(m);C.cur.push(m)}}}}
-    if(P.wing==='p'&&P.hp>0&&(P.wres||0)>0){const sh_=P.wres*NW.p.shield;P.shield=Math.min(Math.max(CFG.shieldCap,P.shield||0),(P.shield||0)+sh_);const m={t:'kw',s:`${P.name} · 접힌 공간 ${P.wres} · 보호막 +${sh_} (지금 ${P.shield})`};if(!C.quiet){C.log.push(m);C.cur.push(m)}}
     P.evaPen=P.evaPenNext||0;P.evaPenNext=0;
     /* 르누아르 규율: 라운드마다 보호막이 저절로 생기고 규칙 한 줄이 정해진다. 지키면 보호막과 충전, 어기면 약한 반동 */
     if(P.noir&&P.hp>0){const R=CFG.sis.noir,ps_=P.pres?Math.floor((P.charge||0)/R.preserve.shield):0,sh_=R.shield+(P.fitTier||0)+ps_;P.shield=Math.min(Math.max(CFG.shieldCap,P.shield||0),(P.shield||0)+sh_);P.rule=one(Object.keys(R.rules));P.nAtk=0;P.nNon=0;P.nHeavy=0;const m={t:'kw',s:`${P.name} · 규율 · 보호막 +${sh_}${P.pres?` (보존 ${P.charge||0}/${P.chargeCap})`:''} · 이번 라운드의 규율 · ${R.rules[P.rule]}`};if(!C.quiet){C.log.push(m);C.cur.push(m)}}
@@ -4500,7 +4544,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(P.chargeRound){P.charge=Math.min(P.chargeCap,P.charge+P.chargeRound)}
     if(P.wx&&P.wx.field&&C.round%P.wx.field.every===0&&P.charge>=P.wx.field.cost){P.charge-=P.wx.field.cost;P.shield=Math.min(Math.max(CFG.shieldCap,P.shield||0),(P.shield||0)+P.wx.field.shield);C.jobNote=(C.jobNote?C.jobNote+' · ':'')+`${P.name} · 충전 역장 · 충전 ${P.wx.field.cost} 소모 · 보호막 +${P.wx.field.shield}`}
     for(const X of [P,E]){X.swiftR=!!X.swiftNext;X.swiftNext=false}
-    for(const X of [P,E]){X.r=d(100);X.cu=X.catchup;X.tot=X.r+X.spd*CFG.spdMul+(X.synInit||0)+(X.catchup?CFG.catchupBonus:0)+(X.warpLead>=C.round?200:0)+(X.swift||X.swiftR?1000:0)}
+    for(const X of [P,E]){X.slowR=X.slowNext||0;X.slowNext=0}
+    for(const X of [P,E]){X.r=d(100);X.cu=X.catchup;X.tot=X.r-(X.slowR||0)+(X.wing==='t'?(X.wres||0)*NW.t.spdPer:0)+X.spd*CFG.spdMul+(X.synInit||0)+(X.catchup?CFG.catchupBonus:0)+(X.warpLead>=C.round?200:0)+(X.swift||X.swiftR?1000:0)}
     for(const [X,Y] of [[P,E],[E,P]]){
       X.lead=X.tot>Y.tot;X.awlUsed=false;X.awlMk=false;X.fsOn=X.fs=X.tot-Y.tot>=CFG.gapFirst;X.catchup=X.tot<Y.tot;X.advUsed=false;
       const el=(X.egoLight&&C.round<=X.egoRounds?X.egoLight:0)+(X.burstLight&&C.round<=X.burstTo?X.burstLight:0);
@@ -4648,7 +4693,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const P=C.P,low=P.hp/P.maxHp<0.35;
     if(C.E.passive&&C.E.passive.id==='zena'&&C.E.zShock)return [];   // 제나의 충격파가 닿는 라운드에는 자동 전투도 방어 자세(카드를 내지 않는다)를 취한다
     const bad=P.bleed+P.rupture+(P.burn||0)+(P.flame||0),vs_=c=>c.spend&&(P.rouge||P.pres)?(c.spendFull&&(P.charge||0)<c.spend?0:Math.min(P.charge||0,P.rouge?Math.min(c.spend,CFG.sis.rouge.vein.spendMax):c.spend)*((c.spendShield||0)*0.5+(c.spendHeal&&P.hp/P.maxHp<0.75?c.spendHeal*0.8:0))):0,score=c=>c.t==='def'?(low?8:c.selfHit?4:0.5)+vs_(c):c.t==='buff'?vs_(c)+(c.kw||[]).reduce((a,k)=>a+k[1]*1.5,0)+(c.shield||0)*0.5+(c.passNext||0)*0.4+(c.gain||0)*2-(c.hpCost||0)*0.3+(c.inkCall?9:0)+(c.heal&&P.hp/P.maxHp<0.75?c.heal*0.8:0)+(c.cleanseRand&&bad>0?c.cleanseRand*1.2:0)
-      :c.hits*(c.dice*((c.die||6)+1)/2+c.b+(P.yeji&&BONA.has(c)?CFG.odin.yeji:0)+(P.bonB&&BONA.has(c)?P.bonB:0))+(c.kw||[]).reduce((a,k)=>a+k[1]*2,0)+c.hit*0.05+(c.spend&&!(c.spendFull&&(P.charge||0)<c.spend)?Math.min(P.charge||0,c.spend)*(c.fixPer||0)*c.hits:0)+(P.wing&&c.wUse&&c.wPer?Math.min(P.wing==='q'?(C.E.glyph||0):(P.wres||0),c.wUse)*c.wPer*(c.hits||1):0)+(P.wing&&c.wGain?c.wGain*1.5-(P.wing==='t'?Math.max(0,(P.wres||0)+c.wGain-NW.t.limit)*NW.t.hurt:0):0)+(P.wing==='q'&&c.wMark?c.wMark*(c.hits||1)*1.5:0)+(P.oracle&&P.starId&&c===D.cards[P.starId]?30:0)+(c.nailBurst&&C.E.nail>=Math.min(5,nailThr(C)-(C.E.stagger||0))?(C.E.nail||0)*2*c.nailBurst.mul+(c.nailBurst.add||0):0);
+      :c.hits*(c.dice*((c.die||6)+1)/2+c.b+(P.yeji&&BONA.has(c)?CFG.odin.yeji:0)+(P.bonB&&BONA.has(c)?P.bonB:0))+(c.kw||[]).reduce((a,k)=>a+k[1]*2,0)+c.hit*0.05+(c.spend&&!(c.spendFull&&(P.charge||0)<c.spend)?Math.min(P.charge||0,c.spend)*(c.fixPer||0)*c.hits:0)+(P.wing&&c.wUse&&c.wPer?Math.min(P.wing==='q'?(C.E.glyph||0):(P.wres||0),c.wUse)*c.wPer*(c.hits||1):0)+(P.wing&&c.wGain?c.wGain*1.5:0)+(P.wing==='t'&&c.wTake?Math.min(c.wTake*(c.hits||1),C.E.tremor||0)*1.5:0)+(c.ruptBurst?(C.E.rupture||0)*c.ruptBurst.per:0)+(P.wing==='q'&&c.wMark?c.wMark*(c.hits||1)*1.5:0)+(P.oracle&&P.starId&&c===D.cards[P.starId]?30:0)+(c.nailBurst&&C.E.nail>=Math.min(5,nailThr(C)-(C.E.stagger||0))?(C.E.nail||0)*2*c.nailBurst.mul+(c.nailBurst.add||0):0);
     let best=[],bs=-1;
     for(let m=1;m<1<<P.hand.length;m++){
       const idx=P.hand.map((_,i)=>i).filter(i=>m>>i&1);
@@ -4689,14 +4734,15 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 새 날개: 카드를 낼 때 자원을 쌓거나(wGain) 소모한다(wUse → A.wUsed, 적중마다 wPer 고정 피해). Q사는 상대의 글리프를 지운다 */
   function wingPlay(C,A,c,L){const k=A.wing,Z=NW[k],B=A===C.P?C.E:C.P;
     if(c.wUse){const have=k==='q'?(B.glyph||0):(A.wres||0),u=Math.min(have,c.wUse);
-      if(u>0){if(k==='q'){B.glyph-=u;if(!B.glyph)B.glyphLv=0;L('kw',`${A.name} · ${c.n} · ${B.name}의 글리프 ${u}개를 지운다 (남은 ${B.glyph})`)}
+      if(u>0){if(k==='q'){B.glyph-=u;if(!B.glyph)B.glyphLv=0;L('kw',`${A.name} · ${c.n} · ${B.name}에게 붙은 부적 ${u}장을 태운다 (남은 ${B.glyph})`)}
         else{A.wres-=u;L('kw',`${A.name} · ${c.n} · ${Z.res} ${u} · ${Z.verb} (남은 ${A.wres})`)}A.wUsed=u}}
+    if(c.wSlow&&k==='t'){B.slowNext=(B.slowNext||0)+c.wSlow*NW.t.slow;L('kw',`${A.name} · ${c.n} · ${B.name}의 다음 라운드를 늦춘다 (선제 −${B.slowNext})`)}
     if(c.wGain&&k!=='q'){A.wres=Math.min(Z.max,(A.wres||0)+c.wGain);L('kw',`${A.name} · ${c.n} · ${Z.res} +${c.wGain} (지금 ${A.wres}/${Z.max})`)}}
   /* Q사 글리프: 상대에게 쌓이고 step에 닿을 때마다 curse를 차례로 하나씩 건다 */
-  function glyphAdd(C,B,n,L){const Z=NW.q;B.glyph=Math.min(Z.max,(B.glyph||0)+n);L('kw',`  ${B.name}에게 글리프 +${n} (${B.glyph}/${Z.max})`);
+  function glyphAdd(C,B,n,L){const Z=NW.q;B.glyph=Math.min(Z.max,(B.glyph||0)+n);L('kw',`  ${B.name}에게 부적 +${n} (${B.glyph}/${Z.max})`);
     while((B.glyphLv||0)<Z.curse.length&&B.glyph>=((B.glyphLv||0)+1)*Z.step){const q=Z.curse[B.glyphLv||0];B.glyphLv=(B.glyphLv||0)+1;
-      L('kw',`  글리프 ${B.glyphLv*Z.step} · ${q.nm} · ${B.name}에게 ${q.kn} +${q.n}`);
-      if(q.k==='stagger')addStagger(C,B,q.n,L);else B[q.k]=Math.min(5,(B[q.k]||0)+q.n)}}
+      L('kw',`  부적 ${B.glyphLv*Z.step}장 · ${q.nm} · ${B.name}에게 ${q.kn} +${q.n}`);
+      if(q.k==='stagger')addStagger(C,B,q.n,L);else B[q.k]=Math.min(q.k==='rupture'?CFG.rupture.max:5,(B[q.k]||0)+q.n)}}
   function addStagger(C,B,n,L){
     if(n<=0||B.stunned||B.formImmune)return;
     B.stagger=Math.min(CFG.nail.staggerCap,(B.stagger||0)+n);const thr=Math.max(3,nailThr(C)-(B.isP?0:(C.P.surgThr||0)));
@@ -5004,15 +5050,15 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       {let mdr=B.midDr||0;if(B.middle&&B.isP&&B.midEff<1)mdr=Math.min(CFG.middle.drCap,mdr+Math.floor(Math.max(0,B.eva+B.evaB+(B.odin?Math.max(0,odinEva(C.round,B)):0))*(1-B.midEff)*CFG.middle.evaDr));let red=(B.dr||0)+(B.triCut||0)+mdr+(C.ch.infinite&&B.middle&&B.isP?B.infHit||0:0),tw='';red=Math.min(CFG.drCap,red);B.redPct=red;const T_=B.wx&&B.wx.twilight;
         if(T_){const r_=B.hp/B.maxHp;if(r_<=T_.from){const x=Math.min(T_.max,T_.base+(T_.from-Math.max(r_,T_.low))/(T_.from-T_.low)*(T_.max-T_.base));red+=x;tw=` 황혼`}}
         if(red>0){const x=Math.floor(dmg*red/100);if(x>0){dmg-=x;note+=`${tw} ${mdr?(B.midDr>=CFG.middle.dr[3]?'초근성 ':'근성 '):''}피해감소${Math.round(red)}%−${x}`}}}
-      if(B.isP&&B.wing==='x'&&(B.wres||0)>0&&dmg>1){const Z=NW.x,x=Math.min(Z.cutMax,Math.floor(B.wres*Z.cut),dmg-1);if(x>0){dmg-=x;note+=` 경도 ${B.wres} −${x}`}}
       if(c.spdDice&&A.spd>=c.spdDice[0]){const x=rolls.length*c.spdDice[1];dmg+=x;note+=` 속도 ${A.spd} · 주사위 ${rolls.length}개 +${c.spdDice[1]}=+${x}`}
       if(A.spent>0&&c.fixPer){const fp=c.fixPer+(A.focusOn?A.focus.fix:0),em=A.expOn?A.chargeExp.mul:1,x=Math.floor(A.spent*fp*em);dmg+=x;note+=` ${A.rouge?'혈맥':A.pres?'보존':'충전'} ${A.spent}×${fp}${em>1?`×${em} 급행`:''}=고정 +${x}`}
-      if(A.isP&&A.wing==='t'&&(A.wres||0)>0&&NW.t.dmgPer){const x=Math.floor(A.wres*NW.t.dmgPer);if(x>0){dmg+=x;note+=` 빌린 시간 ${A.wres} +${x}`}}
+      if(A.isP&&A.wing==='t'&&(A.wres||0)>0&&NW.t.dmgPer){const x=Math.floor(A.wres*NW.t.dmgPer);if(x>0){dmg+=x;note+=` 가속(징수한 시간 ${A.wres}) +${x}`}}
       if(A.isP&&A.wing&&A.wUsed>0&&c.wPer){const x=A.wUsed*c.wPer;dmg+=x;note+=` ${NW[A.wing].res} ${A.wUsed}×${c.wPer}=고정 +${x}`}
       if(B.kuro&&B.black&&B.synT>=3){dmg=Math.max(1,Math.floor(dmg*CFG.syn['흑운회'].half));note+=' 흑운 ×'+CFG.syn['흑운회'].half}
       if(B.isP&&C.escort&&C.escort.kind==='guard'&&B.escortRound!==C.round&&dmg>1){B.escortRound=C.round;const Z=CFG.escort.guard,es=C.escort,pc=Math.min(Z.cutMax,Z.cut+Z.cutPer*es.lv,Math.max(0,CFG.drCap-(B.redPct||0))),x=Math.floor(dmg*pc/100);if(x>0){dmg-=x;note+=` ${es.name} 막아섬−${x}`}const cd=Z.counter+Z.counterPer*es.lv;A.hp=Math.max(0,A.hp-cd);L('dmg',`  ${es.name} · 수비 · ${A.name}에게 반격 ${cd}`)}
       if(B.passive&&B.passive.id==='lkLantern'&&(B.lights||0)>0){B.lights--;dmg=0;note+=` 빛 촉수가 부서졌다 (남은 ${B.lights})`}
-      if(A.isP&&C.crew&&C.crew.length&&dmg>0){const rs=C.crew.map(m=>({n:m.n,r:d(m.die)})),sum=rs.reduce((a,x)=>a+x.r,0),add=Math.round(sum*CFG.lake.crewW);if(add>0){dmg+=add;note+=` 선원 [${rs.map(x=>x.n+' '+x.r).join(', ')}]×${CFG.lake.crewW} +${add}`}}
+      if(A.isP&&C.crew&&C.crew.length&&dmg>0){const rs=C.crew.map(m=>({n:m.n,r:d(m.die)})),sum=rs.reduce((a,x)=>a+x.r,0),add=Math.round(sum*CFG.lake.crewW);if(add>0){dmg+=add;note+=` ${C.crew[0].role==='fixer'?'해결사':'선원'} [${rs.map(x=>x.n+' '+x.r).join(', ')}]×${CFG.lake.crewW} +${add}`}}
+      if(c.ruptBurst&&(B.rupture||0)>0){const used=B.rupture,add=used*c.ruptBurst.per;B.rupture=0;dmg+=add;note+=` 파열 ${used}개를 터뜨려 +${add}`}
       if(c.tremorBurst&&(B.tremor||0)>0){const used=B.tremor,m=(B.burn||0)>0?CFG.tremor.burnMul:1,add=Math.round(used*c.tremorBurst.per*m);B.tremor=0;dmg+=add;note+=` 진동 ${used}개를 터뜨려 +${add}${m>1?' (화상 ×'+m+')':''}`}
       if(c.harpoonPull&&(B.harpoon||0)>0){const used=B.harpoon,add=used*c.harpoonPull.per;B.harpoon=0;dmg+=add;note+=` 작살 ${used}개를 당겨 +${add}`}
       if(c.verdict){const x=Math.floor((B.maxHp-B.hp)/10);dmg=Math.max(dmg,rawDmg)+x;note+=` 처형 · 방어·감소 무시 · 잃은 체력 ${B.maxHp-B.hp} → 고정 +${x}`}
@@ -5113,7 +5159,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
       if(A.passive&&A.passive.id==='stance')A.sal=Math.min(A.passive.salMax,A.sal+1);
       if(A.isP&&A.scorp)A.sal=Math.min(CFG.sCorp.sal.max,A.sal+1);
       if(B.isP&&B.scorp)B.sal=Math.max(0,B.sal-1);
-      if(B.isP&&B.wing==='x'&&dmg>0)B.wres=Math.min(NW.x.max,(B.wres||0)+NW.x.hit);
+      if(A.isP&&A.wing==='t'&&c.wTake&&B.hp>0){const n=Math.min(c.wTake,B.tremor||0);if(n>0){B.tremor-=n;A.wres=Math.min(NW.t.max,(A.wres||0)+n);L('kw',`  ${A.name} · 징수 · ${B.name}의 진동 ${n} → 징수한 시간 +${n} (지금 ${A.wres}/${NW.t.max})`)}}
       if(A.isP&&A.wing==='q'&&c.wMark&&B.hp>0)glyphAdd(C,B,c.wMark,L);
       if(B.passive&&B.passive.id==='stance')B.sal=Math.max(0,B.sal-1);
       if(B.middle&&B.hp>0){B.revenge=Math.min(B.isP?CFG.middle.cap:5,(B.revenge||0)+1+(B.wx&&B.wx.revUp||0)+(B.odinMid&&B.odinMidRound!==C.round?(B.odinMidRound=C.round,CFG.odin.midHit):0))}
@@ -5258,7 +5304,6 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
     for(const X of [P,E]){
       if(isBlue(X)&&X.hp>0){const x=X.flame*(X.blueD||CFG.laev.blueDot);hpLoss(C,X,x,L);X.flame--;L('dmg',`${X.name} · 푸른 화염 ${x} 피해 (남은 ${X.flame})`)}
       else if(X.flame>0&&!(X.isP&&X.laev==='open')&&!X.wsKeep)X.flame--;
-      if(X.isP&&X.wing==='t'&&X.hp>0&&(X.wres||0)>NW.t.limit){const Z=NW.t,o=X.wres-Z.limit,x=Math.min(o*Z.hurt,X.hp-1);X.wres=Z.limit;if(x>0)X.hp-=x;L('dmg',`${X.name} · 시간 빚 정산 · 한도 ${Z.limit}을 넘은 ${o}만큼 시간을 빼앗긴다 · HP −${x}`)}
       if(X.isP&&X.noir&&X.rule&&X.hp>0){const R=CFG.sis.noir,ok=X.rule==='few'?(X.nAtk||0)<=2:X.rule==='guard'?(X.nNon||0)>=1:(X.nHeavy||0)>=1;
         if(ok){X.shield=Math.min(Math.max(CFG.shieldCap,X.shield||0),(X.shield||0)+R.keep);if(X.pres)X.charge=Math.min(X.chargeCap,(X.charge||0)+R.charge);X.order=1;L('kw',`${X.name} · 규율을 지켰다 · 보호막 +${R.keep}${X.pres?` · 보존 +${R.charge}`:''} · 다음 라운드 공격 피해 +${R.order}`)}
         else{X.order=0;X.hp=Math.max(1,X.hp-R.recoil);L('kw',`${X.name} · 규율을 어겼다 · 반동 ${R.recoil}`)}X.rule=null}
@@ -5365,7 +5410,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
 
   const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
-    betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
+    pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
     canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;
