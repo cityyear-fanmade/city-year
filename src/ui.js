@@ -1351,10 +1351,19 @@ export function startUI(E,app){
     return `<div class="panel stack" style="gap:8px"><div class="row between"><b class="serif">치유소</b><span class="mono" style="color:var(--gold)">${E.money(cp)} · 이번 방문 ${n}/${K.max}</span></div>
       <p class="small dim">돈을 내고 상처를 치료한다. 한 번에 HP ${K.hp} 회복. 치료를 받을 때마다 값이 ${E.money(K.step)}씩 오른다 (이번 판 ${ch.healBought||0}번 받음).</p>
       ${UI.healMsg?`<p class="good small">${esc(UI.healMsg)}</p>`:''}
-      <button class="btn" data-a="heal" ${ok?'':'disabled'}><b>치료 받는다</b><span class="mono small dim">HP ${ch.hp}/${ch.stats.maxHp}${full?' · 이미 멀쩡하다':left<=0?' · 오늘은 더 받을 수 없다':ch.money<cp?' · 돈이 모자란다':''}</span></button></button></div>
+      <button class="btn" data-a="heal" ${ok?'':'disabled'}><b>치료 받는다</b><span class="mono small dim">HP ${ch.hp}/${ch.stats.maxHp}${full?' · 이미 멀쩡하다':left<=0?' · 오늘은 더 받을 수 없다':ch.money<cp?' · 돈이 모자란다':''}</span></button></button></div>${vSpare()}
     ${hwHome()?'':`<div class="panel stack" style="gap:8px;border-color:var(--bleed)"><div class="row between"><b class="serif">${A.name}</b><span class="mono" style="color:var(--gold)">${E.money(ap)}</span></div>
       <p class="small dim">암시장에서 도는 전리품. 전투 중 HP가 최대 HP의 ${Math.round(A.belowPct*100)}% 이하가 되면 자동으로 쓰여 최대 HP의 ${Math.round(A.healPct*100)}%를 회복한다. 한 번에 쓰러질 만한 피해를 받으면 쓰러지기 전에 먼저 쓰이고(받은 피해만큼 회복이 줄어든다), 전투 중 횟수 제한 없이 한 번에 1개씩 쓰이고, 최대 ${A.carry}개까지 지닌다. 쓰고 나면 다음 공방에서 다시 살 수 있다. ${ch.infinite?`2막 무한 모드에서는 구매 횟수 제한이 없고 값이 ${E.money(A.priceInf)}이다.`:`한 판에 모두 ${A.limit}개까지만 살 수 있다 (2막 무한 모드에 들어서면 제한이 없어지고 값이 ${E.money(A.priceInf)}이 된다).`}</p>
       <button class="btn" data-a="ample" ${aok?'':'disabled'}><b>${A.name} 구입</b><span class="mono small dim">지닌 수 ${have}/${A.carry} · 산 수 ${bought}${ch.infinite?' (제한 없음)':'/'+A.limit}${bought>=A.limit&&!ch.infinite?' · 더는 살 수 없다':have>=A.carry?' · 더는 지닐 수 없다':ch.money<ap?' · 돈이 모자란다':''}</span></button></div>`}${vEnchant()}`;
+  }
+  /* 치유소 옆 의체 공방: 배우자의 예비 의체 (배우자가 죽음에 이를 때 한 벌을 쓰면 반드시 산다) */
+  function vSpare(){
+    const ch=G.ch,b=ch.bond,S=CFG.bond.save&&CFG.bond.save.spare;if(!S||!b||b.st!=='married'||b.eternal)return '';
+    const c=E.spareCost(ch),have=b.spare||0,ok=E.spareOpen(ch)&&ch.money>=c;
+    return `<div class="panel stack" style="gap:8px"><div class="row between"><b class="serif">예비 의체</b><span class="mono" style="color:var(--gold)">${E.money(c)}</span></div>
+      <p class="small dim">${esc(b.name||'곁의 사람')}의 몸에 맞춘 의체를 미리 짜 둔다. ${esc(b.name||'곁의 사람')}이(가) 죽음에 이를 때 한 벌을 쓰면 반드시 살아난다 (수명이 다했다면 ${S.yrs[0]}~${S.yrs[1]}년 더, 위험 때문이라면 ${S.grace}년 동안 위험이 닿지 않는다). 최대 ${S.max}벌, 살 때마다 값이 오른다.</p>
+      ${UI.spareMsg?`<p class="good small">${esc(UI.spareMsg)}</p>`:''}
+      <button class="btn" data-a="spare" ${ok?'':'disabled'}><b>예비 의체를 맞춘다</b><span class="mono small dim">맞춰 둔 의체 ${have}/${S.max}${have>=S.max?' · 더는 맡길 자리가 없다':ch.money<c?' · 돈이 모자란다':''}</span></button></div>`;
   }
   /* 무한 모드: 효과 부여. 장착한 무기·방어구·보조 장비 각각에 효과를 새기고, 다시 새기면 이전 효과가 지워지고 다른 효과로 바뀐다 */
   function vEnchant(){
@@ -3348,7 +3357,7 @@ const V1120SEC=[['🆕 카드',[
       G.ch.bmV=(G.ch.bmV|0)+1;UI.stock=hwHome()||trainHome()?[]:stock||(G.year>=CFG.shop.blackFrom?E.sample(Object.keys(D.special).filter(k=>!D.special[k].wsOnly),CFG.shop.blackStock).concat(E.wsAuxStock(G.ch)||[]):[]);
       UI.cardBox=UI.stock.length>0&&E.d(100)<=CFG.blackCard.chance;UI.aid=UI.stock.length>0&&E.d(100)<=CFG.blackAid.chance;UI.boxDone=null;
       UI.broker=E.officeBroker(G.ch,G.year);
-      UI.bought=null;UI.meltMsg=null;UI.meltN=0;UI.deleted=null;UI.swapped=null;UI.tuneMsg=null;UI.sold=null;UI.soldN=0;UI.rested=null;UI.healed=0;UI.healMsg=null;UI.mindHealed=0;UI.mindMsg=null;saveGame({st,stock:[],shopDone:true});UI.screen='shopask';render();return;
+      UI.bought=null;UI.meltMsg=null;UI.meltN=0;UI.deleted=null;UI.swapped=null;UI.tuneMsg=null;UI.sold=null;UI.soldN=0;UI.rested=null;UI.healed=0;UI.healMsg=null;UI.spareMsg=null;UI.mindHealed=0;UI.mindMsg=null;saveGame({st,stock:[],shopDone:true});UI.screen='shopask';render();return;
     }
     UI.stock=[];saveGame({st});UI.screen='event';render();
   }
@@ -3773,6 +3782,7 @@ const V1120SEC=[['🆕 카드',[
     cfw(k){const f=UI.cf=UI.cf||{};f.kw=f.kw===k?null:k;render()},
     aid(id){if(E.buyAid(G.ch,id))render()},
     mindcare(){if((UI.mindHealed||0)>=CFG.clinic.mindMaxBuy)return;const g=E.buyMind(G.ch);if(g){UI.mindHealed=(UI.mindHealed||0)+1;UI.mindMsg=`정신력 +${g}`;resave();render()}},
+    spare(){const r=E.buySpare(G.ch);if(r){UI.spareMsg=`예비 의체 ${r.n}벌 · −${E.money(r.cost)}`;resave();render()}},
     heal(){if((UI.healed||0)>=CFG.clinic.max)return;const h=E.buyHeal(G.ch);if(h){UI.healed=(UI.healed||0)+1;UI.healMsg=`HP +${h}`;resave();render()}},
     ample(){if(E.buyAmple(G.ch)){resave();render()}},
     enchant(sl){const r=E.enchant(G.ch,sl);if(r){UI.enchMsg=`${r.item.baseN}에 ${r.eff.n}의 효과를 새겼다 (${r.eff.type} · ${r.eff.e}) · ${E.money(r.price)}`;resave();render()}},

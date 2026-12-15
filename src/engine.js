@@ -2018,7 +2018,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   const lifeTo=hy=>hy?BD.kid.oldToLong:BD.kid.oldTo;
   /* 사람마다 눈을 감을 나이를 한 번 정해 둔다 (구간 안에서 가운데가 조금 더 잦은 삼각 분포): 같은 나이에 다 같이 쓰러지지 않고 구간 전체에 퍼진다 */
   const lifeAt=(o,hy)=>{if(o.dieAt==null){const a=lifeFrom(hy),z=lifeTo(hy),u=(d(1000)+d(1000))/2000;o.dieAt=a+Math.floor(u*(z-a+1))}return o.dieAt};
-  function bondRisk(b,y,ch){if(b.eternal||(ch&&ch.flags&&ch.flags.spouseAge))return 0;return ((b.tabooAt!=null&&y>b.tabooAt?BD.dieChance:0)+(b.risk||0))*(ch&&ch.flags&&ch.flags.bondGuard?0.5:1)}
+  function bondRisk(b,y,ch){if(b.eternal||(ch&&ch.flags&&ch.flags.spouseAge)||(b.saveUntil!=null&&y<b.saveUntil))return 0;return ((b.tabooAt!=null&&y>b.tabooAt?BD.dieChance:0)+(b.risk||0))*(ch&&ch.flags&&ch.flags.bondGuard?0.5:1)}
   function bondTaboo(ch){const b=ch.bond;if(b&&b.st==='married'&&b.tabooAt==null)b.tabooAt=ch.year||0}
   /* 결혼한 뒤의 배우자의 죽음 (큰 대가). 아이는 남는다 */
   function bondDeath(ch,chips){
@@ -2165,6 +2165,26 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(ch.o&&ch.o.key==='crow')return 'crow';
     if(lakeOn(ch))return 'lake';
     return null}
+  /* 배우자를 살리는 수단 (2026-12-15 제보 반영, CFG.bond.save): 죽음 앞에서 엘레나의 처방전 · 예비 의체 · 뒷골목 수술 중 쓸 수 있는 것을 '떠나보낸다' 앞에 놓는다.
+     처방전은 혈귀가 되어 영생(뒤로 혈귀 사냥꾼 습격), 의체는 반드시 산다, 수술은 돈을 내고 1d100 판정. 실패하면 평소의 죽음 결과(dFx) */
+  const surgCost=b=>{const S=BD.save.surg;return Math.round(S.base*Math.pow(S.mul,(b&&b.surgN)||0)/100)*100};
+  const spareCost=ch=>{const S=BD.save.spare;return Math.round(S.base*Math.pow(S.mul,ch.spareBought||0)/100)*100};
+  function saveOpts(ch,b,ageDie,dFx,dT){
+    const S=BD.save,X=D.bond.save;if(!S||!X)return [];const o=[],f=t=>bondFill(t,b),k=ageDie?'Age':'';
+    if(ch.flags&&ch.flags.bondGuard&&!ch.flags.rxUsed)o.push({l:X.rx.a,h:`성공하면 ${f("{n}이")} 혈귀가 되어 늙지도 죽지도 않는다 · 처방전은 한 번 쓰면 사라진다 · 그 뒤로 혈귀 사냥꾼이 찾아온다`,
+      check:{s:null,dc:S.rx.dc,pure:true},ok:{t:f(X.rx.ok),fx:{bondSave:'rx'}},fail:{t:f(X.rx.fail)+' '+dT,fx:Object.assign({bondRxUsed:1},dFx)}});
+    if((b.spare||0)>0)o.push({l:X.spare.a,h:`예비 의체 ${b.spare}벌 중 하나를 쓴다 · 반드시 산다 · `+(ageDie?`${S.spare.yrs[0]}~${S.spare.yrs[1]}년 더 곁에 있다`:`${S.spare.grace}년 동안 위험이 닿지 않는다`),ok:{t:f(X.spare.ok),fx:{bondSave:'spare'+k}}});
+    const sc=surgCost(b);
+    if(ch.money>=sc)o.push({l:X.surg.a,h:`${money(sc)} · 성공하면 `+(ageDie?`${S.surg.yrs[0]}~${S.surg.yrs[1]}년 더 곁에 있다`:`${S.surg.grace}년 동안 위험이 닿지 않는다`)+' · 실패해도 돈은 돌아오지 않는다 · 받을 때마다 값이 두 배',
+      check:{s:null,dc:S.surg.dc,pure:true},ok:{t:f(X.surg.ok),fx:{bondSave:'surg'+k,bondPay:sc}},fail:{t:f(X.surg.fail)+' '+dT,fx:Object.assign({bondPay:sc,bondSurgN:1},dFx)}});
+    return o}
+  /* 처방전으로 혈귀가 된 배우자를 노리는 혈귀 사냥꾼: gap년마다 hunt번까지, 무한 모드 가속(25년 걸음)에 들어가면 그친다. 마지막은 무리의 우두머리 */
+  function bloodHuntEvent(G,ch,b){
+    const H=b.hunt,S=BD.save&&BD.save.rx,X=D.bond.save&&D.bond.save.hunt;if(!H||!S||!X||!b.eternal||H.n>=S.hunt||G.year<H.next)return null;
+    if(accelOn(G)){H.n=S.hunt;return null}
+    const last=H.n===S.hunt-1,fc=S.flee*(H.n+1),f=t=>bondFill(t,b),c=[{l:X.fight,h:last?'전투 · 무리의 우두머리 · 이기면 사냥꾼들이 더는 찾아오지 않는다':'전투 · 혈귀 사냥꾼',ok:{t:f(X.fightT),fx:{bondHunt:'fight',combat:last?'bl_hunterlead':'bl_hunter'}}}];
+    if(ch.money>=fc)c.push({l:X.flee,h:`${money(fc)} · 싸우지 않고 넘어간다`+(last?' · 우두머리는 다음에 다시 온다':''),ok:{t:f(X.fleeT),fx:{bondHunt:last?'delay':'flee',bondPay:fc}}});
+    return {t:X.t,x:f(last?X.xl:X.x[Math.min(H.n,X.x.length-1)]),c}}
   function pvOffer(G,ch,b,kid,B,ageDie){
     const P=D.bond&&D.bond.prevent;if(!P)return null;const st=kid||b;if(st.pv)return null;
     const key=pvProfile(ch,b);if(!key)return null;const X=P[key];st.pv={key};
@@ -2219,10 +2239,13 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
           const lgx=lg&&B.grand.legacy&&B.grand.legacy[lg.k]?' '+B.grand.legacy[lg.k]:'';
           return {t:B.grand.t,x:kf(B.grand.x,gk.n).replace(/\{g\}/g,gn)+lgx,c:[{l:B.grand.a,h:`${gk.n}의 아이 · 이름은 ${gn}`,ok:{t:kf(B.grand.at,gk.n).replace(/\{g\}/g,gn),fx:{bondGrand:{k:gk.n,g:gn}}}}]}}}
       if(b.st!=='married')return null;
+      {const hv=bloodHuntEvent(G,ch,b);if(hv)return hv}
       const spAge=age(G),spHy=spouseHy(ch,b),ageDie=ch.flags&&ch.flags.spouseAge&&spAge>=lifeAt(b,spHy);   // 배우자는 주인공과 같은 나이로 센다
       if(!R.immortal&&!b.eternal&&(ageDie||d(1000)<=bondRisk(b,y,ch)*10))
-        {const po=pvOffer(G,ch,b,null,B,ageDie);if(po)return po;const over=age(G)>100&&B.deathOld,GF=CFG.infinite.grief;
-        return {t:B.deathT,x:bondFill(over?B.deathOld.x:R.lost,b),c:[{l:B.deathA,h:`최대 정신력 −${BD.lossMind} (영구) · 해마다 정신력 회복이 끊긴다`+(over?` · 슬픔이 몸에 굳는다 (공격 +${GF.atk} · 최대 HP +${GF.maxHp} · 주는 피해 +${Math.round(GF.dmg*100)}% 영구)`:''),ok:{t:bondFill(over?B.deathOld.at:B.deathAT,b),fx:over?{bondDeath:true,famGrief:1,bondDie:ageDie?'age':'risk'}:{bondDeath:true,bondDie:ageDie?'age':'risk'}}}]}}
+        {const over=age(G)>100&&B.deathOld,GF=CFG.infinite.grief,dFx=over?{bondDeath:true,famGrief:1,bondDie:ageDie?'age':'risk'}:{bondDeath:true,bondDie:ageDie?'age':'risk'};
+        const sv=saveOpts(ch,b,ageDie,dFx,bondFill(over?B.deathOld.at:B.deathAT,b));
+        const po=pvOffer(G,ch,b,null,B,ageDie);if(po){if(sv.length)po.c.splice(po.c.length-1,0,...sv);return po}
+        return {t:sv.length?D.bond.save.t:B.deathT,x:sv.length?bondFill(D.bond.save.x,b):bondFill(over?B.deathOld.x:R.lost,b),c:[...sv,{l:B.deathA,h:`최대 정신력 −${BD.lossMind} (영구) · 해마다 정신력 회복이 끊긴다`+(over?` · 슬픔이 몸에 굳는다 (공격 +${GF.atk} · 최대 HP +${GF.maxHp} · 주는 피해 +${Math.round(GF.dmg*100)}% 영구)`:''),ok:{t:bondFill(over?B.deathOld.at:B.deathAT,b),fx:dFx}}]}}
       /* 가족 계획: 결혼 kid.from년 뒤 한 번 묻는다 (아이를 바란다 / 둘이서 산다 / 나중에 정한다). 나중에 → plan.later년 뒤 다시, 둘이서 → plan.rethink년 뒤 한 번 마음을 묻는다. 이미 아이가 있는 저장본은 바란다로 본다 */
       {const PL=BD.plan,P_=D.bond.plan;if(PL&&P_&&b.st==='married'){
         if(!b.plan&&kids.length)b.plan='yes';
@@ -2795,6 +2818,9 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   }
   /* 장인 강화: 정비 횟수를 다 쓴 장비에 돈을 내고 공격 또는 회피 +1 (확정, 상한 없음). 값은 단계마다 craft.mul배.
      정비와 같은 tune·tries에 더해 두므로 장비를 바꾸거나 올릴 때 정비 값과 함께 옮겨진다(실패 횟수 계산에도 영향 없음) */
+  /* 치유소의 예비 의체: 결혼한 배우자가 살아 있을 때만, 최대 max벌 */
+  const spareOpen=ch=>!!(ch.bond&&ch.bond.st==='married'&&!ch.bond.eternal&&(ch.bond.spare||0)<BD.save.spare.max);
+  function buySpare(ch){if(!spareOpen(ch))return null;const c=spareCost(ch);if(ch.money<c)return null;ch.money-=c;ch.spareBought=(ch.spareBought||0)+1;ch.bond.spare=(ch.bond.spare||0)+1;return {cost:c,n:ch.bond.spare,next:spareCost(ch)}}
   const craftCost=g=>Math.round(CFG.shop.tune.craft.base*Math.pow(CFG.shop.tune.craft.mul,(g&&g.craft)||0)/100)*100;
   const craftOpen=(ch,g)=>!!g&&(g.tries||0)>=tuneMax(ch,g);
   function craftGear(ch,slot,stat){
@@ -4063,6 +4089,17 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       else if(R&&k==='dev'){R.st='done';const T_=D.pRoute.dev.title;ch.titles=ch.titles||[];if(!ch.titles.includes(T_)){ch.titles.push(T_);(ch.titleLog=ch.titleLog||[]).push(T_);chips.push('칭호 · '+T_)}}}
     if(fx.bondGlimpse&&ch.bond){const b=ch.bond,Gc=BD.distGlimpse||{};if(fx.bondGlimpse==='after')b.dga=(b.dga||0)+1;else b.dgi=(b.dgi||0)+1;b.dgN=(ch.year||0)+(Gc.every||6)}
     if(fx.bondDist&&ch.bond){const b=ch.bond;if(fx.bondDist==='seen'){b.dist='seen';b.dgN=null}else{b.dist='done';if(fx.bondDist==='back'){b.back=1;b.next=Math.max(b.next||0,(ch.year||0)+1);chips.push(`${b.name||'인연'} · 인연이 다시 이어졌다`)}else{b.st='left';b.dgN=null;chips.push(`${b.name||'인연'} · 인연을 놓아 주었다`)}}}
+    if(fx.bondPay){ch.money=Math.max(0,ch.money-fx.bondPay);chips.push('−'+money(fx.bondPay))}
+    if(fx.bondRxUsed){(ch.flags=ch.flags||{}).rxUsed=1;chips.push('엘레나의 처방전을 썼다')}
+    if(fx.bondSurgN&&ch.bond)ch.bond.surgN=(ch.bond.surgN||0)+1;
+    if(fx.bondSave&&ch.bond&&ch.bond.st==='married'){const b=ch.bond,S=BD.save,k=fx.bondSave,y=ch.year||0,rr=([lo,hi])=>lo+d(hi-lo+1)-1;
+      if(k==='rx'){(ch.flags=ch.flags||{}).rxUsed=1;b.eternal=true;b.blood=1;b.hunt={n:0,next:y+rr(S.rx.gap)};chips.push('엘레나의 처방전을 썼다');chips.push(`${b.name} · 혈귀가 되었다 · 이제 늙지도 죽지도 않는다`)}
+      else{const sp=k.startsWith('spare'),P=sp?S.spare:S.surg;if(sp)b.spare=Math.max(0,(b.spare||0)-1);else b.surgN=(b.surgN||0)+1;
+        if(k.endsWith('Age')){const n=rr(P.yrs);b.dieAt=age({year:y})+n;chips.push(`${b.name} · ${n}년 더 곁에 있다`)}
+        else{b.saveUntil=y+P.grace;chips.push(`${b.name} · ${P.grace}년 동안 위험이 닿지 않는다`)}
+        if(sp)chips.push(`남은 예비 의체 ${b.spare}벌`)}}
+    if(fx.bondHunt&&ch.bond&&ch.bond.hunt){const H=ch.bond.hunt,S=BD.save.rx,y=ch.year||0,g=S.gap[0]+d(S.gap[1]-S.gap[0]+1)-1;
+      if(fx.bondHunt!=='delay')H.n++;H.next=y+g;if(H.n>=S.hunt)chips.push('혈귀 사냥꾼들이 더는 찾아오지 않는다')}
     if(fx.bondDeath&&ch.bond&&ch.bond.st==='married'){bondDeath(ch,chips);ch.bond.dieBy=fx.bondDie||'risk';ch.bond.dieYear=ch.year||0}
     if(fx.bondGrand&&ch.bond){const kk=(ch.bond.kids||[]).find(k=>k.n===fx.bondGrand.k&&!k.grand);if(kk){kk.grand={n:fx.bondGrand.g,born:ch.year||0,race:kk.race||(ch.race==='hyeolgwi'?'hyeolgwi':'human')};chips.push(`손주가 태어났다 · ${fx.bondGrand.g}`)}}
     if(fx.bondCol&&ch.bond&&!ch.bond.col){const ci=one(D.colors.map((c,i)=>i).filter(i=>i!==ch.ci)),C_=D.colors[ci];ch.bond.col={adj:C_.adj,hex:C_.hex};ch.bondColPick=true;chips.push(`${ch.bond.name} · ${C_.adj} 특색`)}
@@ -5436,7 +5473,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
   const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
     pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
-    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
+    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,spareOpen,spareCost,buySpare,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;
 }
