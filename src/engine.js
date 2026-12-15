@@ -3054,10 +3054,13 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(fx.sisWall){const rn_=1+(sisGrade(ch)>=3?1:0);sisMat(ch,'resin',rn_);sv.lean=Math.max(-CFG.sis.leanMax,sv.lean-2);sisAdj(ch,-2);sv.walls=(sv.walls||0)+1;chips.push(`벽 뜯기 · 황금송진 ${rn_}`);sisLearn(ch,'wall',chips,true);if(d(100)<=CS.wallGuard){sv.st='wallfight';chips.push(Zs.wall.guard)}else sv.st='day2'}
     if(fx.sisValue){sv.valueDone=1;const L_=CFG.sis.valueLean,M_=CFG.sis.leanMax;if(fx.sisValue==='rouge'){sv.lean=Math.min(M_,(sv.lean||0)+L_);chips.push(`성향 +${L_} · 르루주 쪽`)}else if(fx.sisValue==='noir'){sv.lean=Math.max(-M_,(sv.lean||0)-L_);chips.push(`성향 −${L_} · 르누아르 쪽`)}else chips.push('성향 없음')}
     if(fx.sisXch){const X=fx.sisXch;if(X.dyeId){for(const [k,n] of Object.entries(X.give||{}))sv.mat[k]=Math.max(0,(sv.mat[k]||0)-n);for(let q=0;q<(X.dye||1);q++)sv.dyes.push(X.dyeId);chips.push(`교환 · ${X.n} 염료 ${X.dye||1}병`)}}
-    if(fx.sisFloor){const F=fx.sisFloor;(sv.floorSeen=sv.floorSeen||{})[F.id]=1;sv.evDay=sv.turn;
+    if(fx.sisFloor){const F=fx.sisFloor;sv.evDay=sv.turn;
       if(F.an){ch.money=Math.max(0,ch.money+F.an);chips.push(`${F.an>0?'+':'−'}${sisAn(Math.abs(F.an))}`)}
       if(F.comply){sisAdj(ch,F.comply);chips.push(`순응도 ${F.comply>0?'+':''}${F.comply}`)}
-      if(F.olp){sv.olN=(sv.olN||0)+1;if(sv.olN>=2){sv.ol=1;chips.push('원레그가 곁을 내주었다')}else chips.push('원레그의 독설이 한 마디 줄었다')}
+      if(F.olp){sv.olN=(sv.olN||0)+1;if(sv.olN>=CFG.sis.olFull){sv.ol=1;chips.push('원레그가 곁을 내주었다')}else chips.push('원레그의 독설이 한 마디 줄었다')}
+      /* 원레그의 독설(skipOl)은 인연 기준(olFull)을 채울 때까지 4편이 차례로 다시 돈다 (2026-12-15 제보: 4편이 한 번씩 지나가면 끝이라 인연이 거의 안 맺어졌다). 다른 층 사건은 한 번 보면 끝 */
+      {const FS=sv.floorSeen=sv.floorSeen||{};FS[F.id]=1;const OL=Object.values(D.sisyphus.floorEv||{}).flat().filter(e=>e.skipOl);
+        if(OL.some(e=>e.id===F.id)&&CFG.sis.bond&&(sv.olN||0)<CFG.sis.olFull&&OL.every(e=>FS[e.id]))for(const e of OL)delete FS[e.id]}   // 독설 4편을 다 봤는데 기준이 안 찼으면 처음부터 다시 돈다
       if(F.flag){sv[F.flag]=1;chips.push(F.flag==='ann'?'아네트가 곁에 남았다':F.flag==='pal'?'팔레트가 곁에 남았다':'곁에 남았다')}
       if(F.fit){sv.fit=Math.max(0,(sv.fit||0)+F.fit);chips.push(`단골 맞춤 ${F.fit>0?'+':''}${F.fit}`)}
       if(F.dye){const open0=sisColorsOpen(ch).filter(c=>c.id!=='gold'&&c.id!=='gray'),lp=F.dyeLean?open0.filter(c=>Math.sign(c.lean||0)===F.dyeLean):[],open=lp.length?lp:open0;for(let q=0;q<F.dye;q++){const c=one(open);sv.dyes.push(c.id);chips.push(`염료(${c.n}) 1병`)}}
@@ -3815,13 +3818,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(D.corp){const ce=corpEvent(G);if(ce)return {type:'event',ev:ce}}
     {const sb=distStableEvent(G);if(sb)return {type:'event',ev:sb}}
     {const gv=bmGlitchEvent(G);if(gv)return {type:'event',ev:gv}}
+    /* 소지의 도는 무한 모드 사건·가속·인연·일상보다 먼저 (뒤에 있으면 무한 모드에서 5년 간격이 10~20년으로 밀렸다, 2026-12-15 제보) */
+    {const pe=pinkyEvent(G);if(pe)return {type:'event',ev:pe}}
     {const iv=infiniteEvent(G);if(iv)return {type:'event',ev:iv}}
     {const ao=accelOffer(G);if(ao)return {type:'event',ev:ao}}
     {const kh=kidHuntEvent(G);if(kh)return kh}
     {const bv=bondEvent(G);if(bv)return {type:'event',ev:bv}}
     {const es=bondEscortEvent(G);if(es)return {type:'event',ev:es}}
     {const dv=dailyEvent(G);if(dv)return {type:'event',ev:dv}}
-    {const pe=pinkyEvent(G);if(pe)return {type:'event',ev:pe}}
     {const oe=oracleEvent(G);if(oe)return {type:'event',ev:oe}}
     {const se=eastScoutEvent(G);if(se)return {type:'event',ev:se}}
     /* 1막 조직 루트(검계·밤의 송곳의 배신, 중지의 의리 순례)는 제 2막 이후에는 새로 시작하지도 이어지지도 않는다 */
@@ -3834,6 +3838,12 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     /* 6시즌: 격리 실패 (환상체 보스는 조우 표가 아니라 이 사건으로만 나온다) */
     if(D.abnoBreach&&!lakeOn(ch)&&G.year>=CFG.abnoBreach.from&&abnoLeft(ch).length&&d(100)<=CFG.abnoBreach.chance)return {type:'event',ev:D.abnoBreach};
     /* 6시즌: 내 사무소 개설(5급 이상, 5년마다 다시 묻는다) · 소속 없는 해결사는 4년마다 급수에 맞는 사무소 문을 두드린다 */
+    /* 손가락 사건(2026-12-15): 손가락 소속이면 전투가 없는 해마다 (작품 장치 등 손가락 장치보다 먼저) fingerEv.chance% 확률로, 이번 바퀴에 아직 안 나온 그 손가락 전용 사건(req에 affname:손가락)이 먼저 나온다 */
+    {const FE=CFG.fingerEv,an=G.ch.aff&&G.ch.aff.name;
+      /* 줄기 사건(chain): 기억(memo)·플래그로 스스로 한 번씩만 열리므로 풀과 상관없이 조건이 맞는 해에 바로 나온다 (풀은 조건이 안 맞는 사건을 그 바퀴에서 버려 다음 단계가 수십 년 밀리던 문제) */
+      if(FE&&!G.infinite&&isFinger(G.ch)&&an){const tk='affname:'+an,ce=D.events.find(e=>e.chain&&Array.isArray(e.req)&&e.req.includes(tk)&&meets(G.ch,e.req));if(ce){const pi=G.pool.indexOf(D.events.indexOf(ce));if(pi>=0)G.pool.splice(pi,1);return {type:'event',ev:evForJob(ce,G.ch)}}}
+      if(FE&&!G.infinite&&isFinger(G.ch)&&an&&d(100)<=FE.chance){const tk='affname:'+an,fp=G.pool.filter(i=>{const e=D.events[i],r=e.req;return (r===tk||(Array.isArray(r)&&r.includes(tk)))&&!(G.ch.hw&&e.noHw)&&meets(G.ch,r)});
+        if(fp.length){const fk=one(fp);G.pool.splice(G.pool.indexOf(fk),1);return {type:'event',ev:evForJob(D.events[fk],G.ch)}}}}
     {const ae=artEvent(G);if(ae)return {type:'event',ev:ae}}
     {const pe=infPromoEvent(G);if(pe)return {type:'event',ev:pe}}
     {const se=surgEvent(G);if(se)return {type:'event',ev:se}}
