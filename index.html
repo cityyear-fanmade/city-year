@@ -1269,7 +1269,7 @@ const CFG = {
   lake: {infMob:{hp:2.2,atk:2},morph:{every:15,mindA:5,atkB:1,maxHpFinal:10},hullMax:100,hullWear:1,repairCost:700,trait:{hp:40,atk:20,eva:20},wave:{basePct:10,perBreak:15,maxPct:70,stage:3,maxStage:5,wallCost:200,wallDc:35,helmDc:55,helmNav:10,failMind:6,failMindStep:2,failHp:3,failCrew:50,driftMind:20,rewardPts:2,rewardMind:10,hullLoss:80},handShield: 6, cookHeal: 4, navEva: 4, navFlee: 10, harpStack: 1, loot: {silence: '무음의 고래 심장 · 피격 시 상대 왜곡 +1', lamp: '거짓 등대 고래 심장 · 매 라운드 시작 빛 +1', anchor: '닻을 삼킨 고래 심장 · 피격 시 상대 사슬 +1 · 무게 절반', tide: '적조의 고래 심장 · 피격 시 상대 출혈 +2', genesis: '창세치 고래 심장 · 3타마다 1타 추가', pale: '창백한 고래 심장 · 피격 시 상대 침잠 +1 · 창백화 절반'}, align: [9, 7, 5, 3], mindYear: 2, mindSail: 3, mindKeep: 3, harborMind: 10, slip: 30, encChance: 55 /* 선장이 된 뒤 새 호수에 들어서기 전 인어·해적 조우가 나올 확률 */, pirateAfter: 6 /* 선장이 된 지 이만큼 지나면 쌍갈고리 해적단과 얽힌다 */, adultBefore: 12 /* 1막이 끝나기 이만큼 전부터 같은 호수의 대재앙(성체)이 나온다 */, ricardoAfter: 4 /* 해적단 반파 뒤 이만큼 지나면 중지의 큰형님 리카르도가 찾아온다 */, crewMax: 4 /* 선장이 되면 모집할 수 있는 선원 수 */, crewW: 1 /* 선원 합산 굴림의 가중 */, crewEvery: 3 /* 모집 사건 간격(해) */, signEvery: 8 /* 변모의 징후 사건 간격(해) */, meetMul: 2 /* 일상 사건이 없는 대신 인연을 만날 확률을 배로(해마다) */, infFight: 35 /* 무한 모드에서 해마다 전투가 나올 확률(%) */, genesisAt: 2 /* 성체 대재앙을 이만큼 쓰러뜨리면 창세치 고래가 나온다 */},
   shop: {every: 3, blackFrom: 12, blackStock: 3, wsAux: {chance: 20, cap: 8, prices: [4500, 5000, 5500, 6000]} /* 공방 해결사에게만, 방문마다 chance% 확률로 비장 부품(효과 없음, 보조 장비 히든 재료) 하나. 한 판에 cap개까지 */, delCost: 500, delMax: 3, minDeck: 4, restMind: 5,
     /* v6.1: 카드 교환(덱 카드 1장을 일반 보상 카드 무작위 1장으로, 방문마다 swapMax장까지) · 장비 정비(장착 장비마다 최대 tune.max번 시도, chance% 확률로 공격 또는 회피 +1, 시도 비용 base+step×지금까지 시도) */
-    swapCost: 500, swapMax: 3, sellGrade: [100, 175, 450, 1200, 3000] /* 값이 정해지지 않은 장비를 팔 때 등급(1~5)별 값 */, tune: {rewind: {base: 10000, step: 2500} /* 실패한 정비 한 번을 되돌리는 값(되돌릴 때마다 step씩 오른다) */, max: 5, maxWs: 10, chance: 50, base: 300, step: 150, zenaPlus: 10, noPlus: ['w_baralclaw', 'a_baralcoat', 'w_zenafairy', 'a_zenaarmor']}},
+    swapCost: 500, swapMax: 3, sellGrade: [100, 175, 450, 1200, 3000] /* 값이 정해지지 않은 장비를 팔 때 등급(1~5)별 값 */, tune: {rewind: {base: 10000, step: 2500} /* 실패한 정비 한 번을 되돌리는 값(되돌릴 때마다 step씩 오른다) */, max: 5, maxWs: 10, chance: 50, base: 300, step: 150, zenaPlus: 10, craft: {base: 2000, mul: 1.35} /* 장인 강화(2026-12-15): 정비 횟수를 다 쓴 장비에 공격 또는 회피 +1 확정. 상한 없음, 값은 base×mul^단계(100안 단위) */, noPlus: ['w_baralclaw', 'a_baralcoat', 'w_zenafairy', 'a_zenaarmor']}},
   /* 타고난 것: 출생 굴림과 별개로 1/chanceDiv 확률. 시드 재현을 위해 출생 굴림 값에서 파생 (새 주사위를 쓰지 않는다) */
   /* 해금 조건이 있는 타고난 것: hits=한 전투에서 맞은 횟수(회피 제외) · spdUp=출생 때보다 오른 속도 · lv=최고 레벨 기록 */
   innateUnlock: {hits: 20, spdUp: 30, lv: 20},
@@ -2227,7 +2227,7 @@ function createEngine(D,{rng:rng0=Math.random}={}){
      W사 열차 직급 무기처럼 직급이 오르며 대신 들어서는 무기는 업그레이드이므로 옛 무기는 보관함에 남기지 않고 사라진다. 그 밖의 무기(출신 무기·전리품 등)는 연마가 빠진 채 보관함으로 간다 */
   const warpWid=()=>{const s=new Set();for(const f of Object.values(D.warpWeapons||{}))for(const w of f)s.add(w.id);for(const r of ((CR.wing||{}).trainRanks||[])){if(r.gear)s.add(r.gear.id);if(r.gear2)s.add(r.gear2.id)}return s};
   function equipUp(ch,nw){const old=ch.gear[nw.slot];
-    if(old&&(old.tries||old.tune)&&old.id!==nw.id){const tn=Object.assign({},old.tune||{});carryTune(old,nw);equip(ch,nw);for(const [k,v] of Object.entries(tn))if(old.fx&&k in old.fx)old.fx[k]-=v;delete old.tune;old.tries=0}else equip(ch,nw);
+    if(old&&(old.tries||old.tune)&&old.id!==nw.id){const tn=Object.assign({},old.tune||{});carryTune(old,nw);equip(ch,nw);for(const [k,v] of Object.entries(tn))if(old.fx&&k in old.fx)old.fx[k]-=v;delete old.tune;delete old.craft;old.tries=0}else equip(ch,nw);
     if(old&&old.id!==nw.id&&warpWid().has(old.id))ch.stash=(ch.stash||[]).filter(x=>x!==old)}
   /* 같은 장비를 새로 만들 때(공방 강화·의수 종류 변경·이름 짓기 등) 인챈트와 변화로 오른 깡스탯을 그대로 옮긴다.
      새 장비는 기본값으로 다시 만들어지므로, 옮기지 않으면 인챈트가 사라진다 */
@@ -2241,7 +2241,7 @@ function createEngine(D,{rng:rng0=Math.random}={}){
     if(old.chgFx){for(const [k,v] of Object.entries(old.chgFx))nw.fx[k]=(nw.fx[k]||0)+v;nw.chgFx=Object.assign({},old.chgFx);nw.chg=old.chg;nw.e=`${nw.e} · 변화 ${old.chg||0}단계`}
     if(old.enchN&&!nw.enchN)nw.enchN=old.enchN;
     return nw}
-  function carryTune(old,nw){carryEnch(old,nw);if(!old||!(old.tries||old.tune))return nw;nw.tries=old.tries||0;nw.rewinds=old.rewinds||0;if(old.tune){nw.tune=Object.assign({},old.tune);for(const [k,v] of Object.entries(old.tune))nw.fx[k]=(nw.fx[k]||0)+v}return nw}
+  function carryTune(old,nw){carryEnch(old,nw);if(!old||!(old.tries||old.tune))return nw;nw.tries=old.tries||0;nw.rewinds=old.rewinds||0;nw.craft=old.craft||0;if(old.tune){nw.tune=Object.assign({},old.tune);for(const [k,v] of Object.entries(old.tune))nw.fx[k]=(nw.fx[k]||0)+v}return nw}
   function egoGrow(ch){
     if(ch.egoUses==null)return null;
     const st=ch.stash||[],w=ch.gear.weapon,L=egoLvFor(ch.egoUses),own=w&&egoBase(w.id)?w:st.find(x=>egoBase(x.id));
@@ -4649,6 +4649,19 @@ function createEngine(D,{rng:rng0=Math.random}={}){
     ch.gear[slot]=ng;
     return {ok,cost,tries:ng.tries,stat,n:ng.n};
   }
+  /* 장인 강화: 정비 횟수를 다 쓴 장비에 돈을 내고 공격 또는 회피 +1 (확정, 상한 없음). 값은 단계마다 craft.mul배.
+     정비와 같은 tune·tries에 더해 두므로 장비를 바꾸거나 올릴 때 정비 값과 함께 옮겨진다(실패 횟수 계산에도 영향 없음) */
+  const craftCost=g=>Math.round(CFG.shop.tune.craft.base*Math.pow(CFG.shop.tune.craft.mul,(g&&g.craft)||0)/100)*100;
+  const craftOpen=(ch,g)=>!!g&&(g.tries||0)>=tuneMax(ch,g);
+  function craftGear(ch,slot,stat){
+    const g=ch.gear[slot];
+    if(!g||(ch.distForm&&!ch.distStable)||!['atk','eva'].includes(stat)||!craftOpen(ch,g)||ch.money<craftCost(g))return null;
+    const cost=craftCost(g);ch.money-=cost;
+    const ng=structuredClone(g);ng.tries=(g.tries||0)+1;ng.craft=(g.craft||0)+1;
+    ng.fx[stat]=(ng.fx[stat]||0)+1;ch.stats[stat]+=1;ng.tune=Object.assign({},ng.tune);ng.tune[stat]=(ng.tune[stat]||0)+1;
+    ch.gear[slot]=ng;
+    return {cost,lv:ng.craft,stat,n:ng.n,next:craftCost(ng)};
+  }
   function delCard(ch,i){
     /* 덱 고정·전용 카드팩(숨은 출생)은 카드를 지울 수 없다 */
     if(ch.deckLocked||ch.cardMoney)return false;
@@ -6632,7 +6645,7 @@ function createEngine(D,{rng:rng0=Math.random}={}){
     const cur=A.laevF>=0.5?1:A.laevF>=0.25?0:-1;
     if(k>cur){const st=S[k],g=st.f>=1?Object.assign({id:'laev',grade:5},D.relics.laev.open):laevGear(st),old=ch.gear.weapon;
       /* 단계가 올라 새 무기로 바뀌어도 공방 정비(공격·회피 강화)와 정비 횟수는 이어진다 */
-      if(old&&(old.tune||old.tries)){g.fx=Object.assign({},g.fx);for(const [k,v] of Object.entries(old.tune||{}))g.fx[k]=(g.fx[k]||0)+v;g.tune=Object.assign({},old.tune);g.tries=old.tries||0}
+      if(old&&(old.tune||old.tries)){g.fx=Object.assign({},g.fx);for(const [k,v] of Object.entries(old.tune||{}))g.fx[k]=(g.fx[k]||0)+v;g.tune=Object.assign({},old.tune);g.tries=old.tries||0;g.craft=old.craft||0}
       A.atk+=g.fx.atk-((old&&old.fx.atk)||0);A.wx=g.wx;A.laev=st.f>=0.5?'open':'sealed';A.laevF=st.f;
       equip(ch,g);ch.stash=(ch.stash||[]).filter(x=>!['laev_sealed','laev_s1','laev_s2'].includes(x.id));
       L('sys',`  봉인이 풀린다 · 레바테인 ${st.n} (공+${g.fx.atk}, 피해 1d${g.wx.dice[1]}${st.f>=0.5?', 상대의 붉은 화염은 푸른 화염으로':''})`)}
@@ -7279,7 +7292,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
   const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
     pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
-    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
+    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;
 }
@@ -9453,11 +9466,11 @@ function startUI(E,app){
   function vTune(){
     const ch=G.ch,T=Object.assign({},CFG.shop.tune,{max:E.tuneMax(G.ch)}),slots=Object.keys(ch.gear).filter(k=>ch.gear[k]);
     const rows=slots.map(k=>{const g=ch.gear[k],n=g.tries||0,mx=E.tuneMax(ch,g),full=n>=mx,cost=E.tuneCost(g),tn=g.tune||{},ok=!full&&ch.money>=cost&&(!ch.distForm||ch.distStable);
-      return `<div class="stack" style="gap:4px;border-top:1px solid var(--line,#2a2f3a);padding-top:6px"><div class="row between"><b>${esc(g.n)}</b><span class="mono small dim">정비 ${n}/${mx}${tn.atk||tn.eva?` · 공격+${tn.atk||0} 회피+${tn.eva||0}`:''}</span></div>
+      return `<div class="stack" style="gap:4px;border-top:1px solid var(--line,#2a2f3a);padding-top:6px"><div class="row between"><b>${esc(g.n)}</b><span class="mono small dim">정비 ${Math.min(n,mx)}/${mx}${g.craft?` · 장인 ${g.craft}단계`:''}${tn.atk||tn.eva?` · 공격+${tn.atk||0} 회피+${tn.eva||0}`:''}</span></div>
         ${E.tuneFails(g)>0?`<button class="btn" data-a="tunerw" data-i="${k}" ${ch.money>=E.tuneRewindCost(g)&&(!ch.distForm||ch.distStable)?'':'disabled'}><b>실패한 정비 1번 되돌리기 (실패 ${E.tuneFails(g)}번)</b><span class="mono small" style="color:var(--gold)">${E.money(E.tuneRewindCost(g))}</span></button>`:''}
-        ${full?'<p class="small dim">더는 정비할 수 없다.</p>':`<div class="row" style="gap:8px"><button class="btn" style="flex:1" data-a="tune" data-i="${k}" data-s="atk" ${ok?'':'disabled'}><b>공격 +1 시도</b><span class="mono small" style="color:var(--gold)">${E.money(cost)}</span></button><button class="btn" style="flex:1" data-a="tune" data-i="${k}" data-s="eva" ${ok?'':'disabled'}><b>회피 +1 시도</b><span class="mono small" style="color:var(--gold)">${E.money(cost)}</span></button></div>`}</div>`}).join('');
+        ${full?(()=>{const cc=E.craftCost(g),cok=ch.money>=cc&&(!ch.distForm||ch.distStable);return `<p class="small dim">정비를 모두 마쳤다. 장인에게 맡기면 값은 들지만 반드시 오른다.</p><div class="row" style="gap:8px"><button class="btn" style="flex:1" data-a="craft" data-i="${k}" data-s="atk" ${cok?'':'disabled'}><b>장인 강화 · 공격 +1</b><span class="mono small" style="color:var(--gold)">${E.money(cc)}</span></button><button class="btn" style="flex:1" data-a="craft" data-i="${k}" data-s="eva" ${cok?'':'disabled'}><b>장인 강화 · 회피 +1</b><span class="mono small" style="color:var(--gold)">${E.money(cc)}</span></button></div>`})():`<div class="row" style="gap:8px"><button class="btn" style="flex:1" data-a="tune" data-i="${k}" data-s="atk" ${ok?'':'disabled'}><b>공격 +1 시도</b><span class="mono small" style="color:var(--gold)">${E.money(cost)}</span></button><button class="btn" style="flex:1" data-a="tune" data-i="${k}" data-s="eva" ${ok?'':'disabled'}><b>회피 +1 시도</b><span class="mono small" style="color:var(--gold)">${E.money(cost)}</span></button></div>`}</div>`}).join('');
     return `<div class="panel stack" style="gap:8px"><div class="row between"><b class="serif">장비 정비</b><span class="chip">${T.chance}% 성공</span></div>
-      <p class="small dim">장착한 장비 하나에 공격 또는 회피 +1을 시도한다. 성공하면 고른 쪽만 오르고, 실패해도 시도 횟수는 소모된다. 실패한 정비는 돈을 내고 1번씩 되돌려 다시 시도할 수 있다(되돌릴 때마다 값이 오른다). 장비마다 ${T.max}번까지.${ch.flags&&ch.flags.beatZena?` 제나를 쓰러뜨린 뒤로는 장비마다 ${CFG.shop.tune.zenaPlus}번씩 더 늘어난다. 바랄·제나의 장비는 기본 횟수만 정비할 수 있다.`:''}</p>
+      <p class="small dim">장착한 장비 하나에 공격 또는 회피 +1을 시도한다. 성공하면 고른 쪽만 오르고, 실패해도 시도 횟수는 소모된다. 실패한 정비는 돈을 내고 1번씩 되돌려 다시 시도할 수 있다(되돌릴 때마다 값이 오른다). 장비마다 ${T.max}번까지. 정비를 모두 마친 장비는 장인 강화로 공격 또는 회피를 반드시 +1 올릴 수 있다. 횟수 제한은 없지만 한 번 맡길 때마다 값이 오른다.${ch.flags&&ch.flags.beatZena?` 제나를 쓰러뜨린 뒤로는 장비마다 ${CFG.shop.tune.zenaPlus}번씩 더 늘어난다. 바랄·제나의 장비는 기본 횟수만 정비할 수 있다.`:''}</p>
       ${UI.tuneMsg?`<p class="${UI.tuneMsg.ok?'good':'bad'} small">${esc(UI.tuneMsg.t)}</p>`:''}
       ${ch.distForm&&!ch.distStable?'<p class="small dim">뒤틀린 몸은 장비를 쥘 수 없다.</p>':rows||'<p class="small dim">장착한 장비가 없다.</p>'}</div>`;
   }
@@ -9906,7 +9919,7 @@ const V1120SEC=[['🆕 카드',[
   const V1131SEC=[['🔧 조정과 수정',['황금 재료(황금가죽 · 황금실)를 어디서 얻는지 확인하는 방법을 개선했습니다.','키워드 설명에 덱 시너지를 추가했습니다.']]];
   const V1140SEC=[['🆕 가족 이야기',['결혼하거나 아이가 생긴 뒤에 겪는 가족 이야기가 30편 넘게 늘었습니다.','어디에 소속되어 있는지에 따라 다른 가족 이야기가 나옵니다.']],['🆕 시지프 인연',['사라졌던 시지프 백화점 인연 이벤트를 다시 만들었습니다.','백화점에서 만난 사람들과도 인연을 이어 갈 수 있습니다.','백화점에서 만난 몇몇 사람과는 결혼할 수도 있습니다.']],['🆕 새 히든 출생',['출생 굴림 어딘가에 새 히든 출생이 하나 숨어 있습니다. 어떤 삶인지는 직접 만나 보세요.']],['🆕 1000살 그 뒤',['1000살 엔딩 뒤에 새 선택지 「무한 모드-베타」가 생겼습니다. 어떤 곳인지는 직접 확인해 보세요.','무한 모드에서 가끔 낯익은 상대가 나타납니다.']],['🔧 조정과 수정',['시지프에서 나온 뒤에도 르누아르의 보존이 유지되도록 고치고, 밸런스를 조정했습니다.','제 2막의 마지막 등급 전투가 다른 사건 때문에 건너뛰어지던 문제를 고쳤습니다.','엔딩 뒤 이어 가는 선택지가 엔딩 문구 바로 아래에 나옵니다.','연출 도중 다른 화면으로 넘어가면 오류가 나던 문제를 고쳤습니다.','카드 목록의 키워드 거르기에 지금 가진 카드의 키워드만 나옵니다.','중지의 받는 피해 감소가 정보 화면에 표시됩니다.','무한 모드 후반의 진행 속도를 조정했습니다.','기록실 탭 배치와 PC 첫 화면의 언어 버튼을 정리하고, 어색한 문장을 다듬었습니다.']]];
   const V1150SEC=[['🆕 새 소식',['날개 입사 시험에 성공하면 가끔 S사에서 서신이 옵니다. S사에서는 「살」에 따라 곰 사냥·범 사냥 카드가 강해집니다.','흑운회의 정상에 오르면 누군가 찾아옵니다. 이기면 전용 책장과 무기를 얻습니다.','결혼 뒤 아이를 가질지 직접 정할 수 있습니다. 부부 이야기도 늘었습니다.']],['⚖️ 밸런스 조정',['무한 모드 계약: 선공의 권리와 되감기는 2번까지만 고를 수 있습니다. 선공의 권리로 더해지는 피해는 상대 최대 HP의 25%까지입니다.','무한 모드에서 1000세를 넘긴 뒤에는 어긋난 자리를 넘길 때마다 적 체력이 조금씩 늘어납니다.']],['🔧 수정',['이미 작은형님 이상인데 「형님의 시험」에서 승급을 안내하던 문제를 고쳤습니다.','서열에 맞지 않는 사건·상대가 나오던 문제를 고쳤습니다.','조직·사무소·협회·날개·손가락을 고를 때 무작위 소속에 먼저 들어가던 문제를 고쳤습니다. 다른 조직의 책장을 받은 저장은 불러올 때 고른 조직의 책장으로 바뀝니다.','뒤틀림이 안정된 뒤 효과 부여와 새 책장을 쓰지 못하던 문제를 고쳤습니다.','뒤틀린 뒤 인연이 멈춰 있던 문제를 고쳤습니다. 뒤틀렸을 때와 안정된 뒤의 인연 이야기가 생겼습니다.','인연 이름 뒤에 조사가 틀리게 붙던 문제를 고쳤습니다.']]];
-  const V1160SEC=[['🆕 새 날개 2곳',['날개를 고를 때 T사 · Q사 날개가 생겼습니다. 날개마다 전용 책장 10장이 있습니다.','T사 「시간 징수」: 상대에게 진동을 고지서처럼 붙이고, 징수 카드로 거둬 시간으로 쌓습니다. 쌓인 시간만큼 빨라지고 세지며, 집행 카드로 한꺼번에 고정 피해를 줍니다.','Q사 「부적」: 적중할 때 부적을 붙여 파열과 속박을 겁니다. 주살 카드로 부적을 태우거나 쌓인 파열을 한꺼번에 터뜨립니다.']],['🆕 인연',['뒤틀린 상태에서 볼 수 있는 인연 이야기를 몇 개 추가했습니다.']],['🔧 조정과 수정',['르누아르 편에서도 지은 황금가죽 망토를 입힐 수 있습니다.','특색 색에 노란색이 생겼습니다.']],['🐞 버그 수정',['1000년 엔딩 뒤 무한 웨이브에서 히든 보스를 쓰러뜨리면 결과 문장 자리에 「null」이 나오던 문제를 고쳤습니다.','무한 모드에서 소지에 들어가면 소지의 도(인·의·예·지) 사건이 오랫동안 나오지 않던 문제를 고쳤습니다. 이제 정해진 간격으로 찾아옵니다.','시지프 백화점: 원레그가 곁을 내준 뒤에도 인연이 맺어지지 않던 문제를 고쳤습니다. 원레그의 독설은 인연을 맺을 때까지 다시 찾아오고, 신발 짓기에 실패해도 재료가 남습니다. 신발에 드는 가죽 조각은 2개에서 1개로 줄었습니다.']]];
+  const V1160SEC=[['🆕 새 날개 2곳',['날개를 고를 때 T사 · Q사 날개가 생겼습니다. 날개마다 전용 책장 10장이 있습니다.','T사 「시간 징수」: 상대에게 진동을 고지서처럼 붙이고, 징수 카드로 거둬 시간으로 쌓습니다. 쌓인 시간만큼 빨라지고 세지며, 집행 카드로 한꺼번에 고정 피해를 줍니다.','Q사 「부적」: 적중할 때 부적을 붙여 파열과 속박을 겁니다. 주살 카드로 부적을 태우거나 쌓인 파열을 한꺼번에 터뜨립니다.']],['🆕 인연',['뒤틀린 상태에서 볼 수 있는 인연 이야기를 몇 개 추가했습니다.']],['🔧 조정과 수정',['르누아르 편에서도 지은 황금가죽 망토를 입힐 수 있습니다.','특색 색에 노란색이 생겼습니다.']],['🐞 버그 수정',['1000년 엔딩 뒤 무한 웨이브에서 히든 보스를 쓰러뜨리면 결과 문장 자리에 「null」이 나오던 문제를 고쳤습니다.','무한 모드에서 소지에 들어가면 소지의 도(인·의·예·지) 사건이 오랫동안 나오지 않던 문제를 고쳤습니다. 이제 정해진 간격으로 찾아옵니다.','시지프 백화점의 인연 관련 버그를 고쳤습니다.']]];
   const NOTICE={id:'v11.6.0',t:'도시의 한 해 '+VERSION+' · 새 소식',
     note:'이 공지는 업데이트 이후 처음 새로 고침한 분께 한 번만 표시됩니다. 확인을 누르면 다시 뜨지 않고, 첫 화면의 "이번 업데이트"에서 다시 볼 수 있습니다.',
     sec:V1160SEC};
@@ -11552,6 +11565,7 @@ const V1120SEC=[['🆕 카드',[
     wsaugc(i){const r=E.wsAugChoose(G.ch,i);if(r){UI.wsMsg=`의수 특수 강화 · 적중 시 ${D.keywords[r.stat].n} +${r.amt}`;resave();render()}},
     wsaug(i){const [ix,k]=String(i).split(':'),r=E.wsAugPick(G.ch,+ix,k);if(r){UI.wsMsg=`${r.m}을(를) 녹여 의수를 개조했다 · ${CFG.ws.aug.stats[r.stat]} +${CFG.ws.aug.pick}`;resave();render()}},
     tunerw(k){const r=E.tuneRewind(G.ch,k);if(r){UI.tuneMsg={ok:true,t:`${r.n} · 실패한 정비 1번을 되돌렸다 (${r.tries}/${E.tuneMax(G.ch)}) · 다음 되돌리기 ${E.money(r.next)}`};render()}},
+    craft(k,el){const r=E.craftGear(G.ch,k,el&&el.dataset?el.dataset.s:null);if(r){UI.tuneMsg={ok:true,t:`${r.n} · 장인 강화 ${r.lv}단계 · ${r.stat==='atk'?'공격':'회피'} +1 (다음 ${E.money(r.next)})`};render()}},
     tune(k,el){const r=E.tuneGear(G.ch,k,el&&el.dataset?el.dataset.s:null);if(r){UI.tuneMsg={ok:r.ok,t:`${r.n} · ${r.stat==='atk'?'공격':'회피'} +1 ${r.ok?'성공':'실패'} (${r.tries}/${E.tuneMax(G.ch)})`};render()}},
     delcard(i){if((UI.deleted||[]).length>=CFG.shop.delMax)return;const c=E.delCard(G.ch,+i);if(c){(UI.deleted=UI.deleted||[]).push(D.cards[c].n);render()}},
     tname(){

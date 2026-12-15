@@ -371,7 +371,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
      W사 열차 직급 무기처럼 직급이 오르며 대신 들어서는 무기는 업그레이드이므로 옛 무기는 보관함에 남기지 않고 사라진다. 그 밖의 무기(출신 무기·전리품 등)는 연마가 빠진 채 보관함으로 간다 */
   const warpWid=()=>{const s=new Set();for(const f of Object.values(D.warpWeapons||{}))for(const w of f)s.add(w.id);for(const r of ((CR.wing||{}).trainRanks||[])){if(r.gear)s.add(r.gear.id);if(r.gear2)s.add(r.gear2.id)}return s};
   function equipUp(ch,nw){const old=ch.gear[nw.slot];
-    if(old&&(old.tries||old.tune)&&old.id!==nw.id){const tn=Object.assign({},old.tune||{});carryTune(old,nw);equip(ch,nw);for(const [k,v] of Object.entries(tn))if(old.fx&&k in old.fx)old.fx[k]-=v;delete old.tune;old.tries=0}else equip(ch,nw);
+    if(old&&(old.tries||old.tune)&&old.id!==nw.id){const tn=Object.assign({},old.tune||{});carryTune(old,nw);equip(ch,nw);for(const [k,v] of Object.entries(tn))if(old.fx&&k in old.fx)old.fx[k]-=v;delete old.tune;delete old.craft;old.tries=0}else equip(ch,nw);
     if(old&&old.id!==nw.id&&warpWid().has(old.id))ch.stash=(ch.stash||[]).filter(x=>x!==old)}
   /* 같은 장비를 새로 만들 때(공방 강화·의수 종류 변경·이름 짓기 등) 인챈트와 변화로 오른 깡스탯을 그대로 옮긴다.
      새 장비는 기본값으로 다시 만들어지므로, 옮기지 않으면 인챈트가 사라진다 */
@@ -385,7 +385,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(old.chgFx){for(const [k,v] of Object.entries(old.chgFx))nw.fx[k]=(nw.fx[k]||0)+v;nw.chgFx=Object.assign({},old.chgFx);nw.chg=old.chg;nw.e=`${nw.e} · 변화 ${old.chg||0}단계`}
     if(old.enchN&&!nw.enchN)nw.enchN=old.enchN;
     return nw}
-  function carryTune(old,nw){carryEnch(old,nw);if(!old||!(old.tries||old.tune))return nw;nw.tries=old.tries||0;nw.rewinds=old.rewinds||0;if(old.tune){nw.tune=Object.assign({},old.tune);for(const [k,v] of Object.entries(old.tune))nw.fx[k]=(nw.fx[k]||0)+v}return nw}
+  function carryTune(old,nw){carryEnch(old,nw);if(!old||!(old.tries||old.tune))return nw;nw.tries=old.tries||0;nw.rewinds=old.rewinds||0;nw.craft=old.craft||0;if(old.tune){nw.tune=Object.assign({},old.tune);for(const [k,v] of Object.entries(old.tune))nw.fx[k]=(nw.fx[k]||0)+v}return nw}
   function egoGrow(ch){
     if(ch.egoUses==null)return null;
     const st=ch.stash||[],w=ch.gear.weapon,L=egoLvFor(ch.egoUses),own=w&&egoBase(w.id)?w:st.find(x=>egoBase(x.id));
@@ -2793,6 +2793,19 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     ch.gear[slot]=ng;
     return {ok,cost,tries:ng.tries,stat,n:ng.n};
   }
+  /* 장인 강화: 정비 횟수를 다 쓴 장비에 돈을 내고 공격 또는 회피 +1 (확정, 상한 없음). 값은 단계마다 craft.mul배.
+     정비와 같은 tune·tries에 더해 두므로 장비를 바꾸거나 올릴 때 정비 값과 함께 옮겨진다(실패 횟수 계산에도 영향 없음) */
+  const craftCost=g=>Math.round(CFG.shop.tune.craft.base*Math.pow(CFG.shop.tune.craft.mul,(g&&g.craft)||0)/100)*100;
+  const craftOpen=(ch,g)=>!!g&&(g.tries||0)>=tuneMax(ch,g);
+  function craftGear(ch,slot,stat){
+    const g=ch.gear[slot];
+    if(!g||(ch.distForm&&!ch.distStable)||!['atk','eva'].includes(stat)||!craftOpen(ch,g)||ch.money<craftCost(g))return null;
+    const cost=craftCost(g);ch.money-=cost;
+    const ng=structuredClone(g);ng.tries=(g.tries||0)+1;ng.craft=(g.craft||0)+1;
+    ng.fx[stat]=(ng.fx[stat]||0)+1;ch.stats[stat]+=1;ng.tune=Object.assign({},ng.tune);ng.tune[stat]=(ng.tune[stat]||0)+1;
+    ch.gear[slot]=ng;
+    return {cost,lv:ng.craft,stat,n:ng.n,next:craftCost(ng)};
+  }
   function delCard(ch,i){
     /* 덱 고정·전용 카드팩(숨은 출생)은 카드를 지울 수 없다 */
     if(ch.deckLocked||ch.cardMoney)return false;
@@ -4776,7 +4789,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const cur=A.laevF>=0.5?1:A.laevF>=0.25?0:-1;
     if(k>cur){const st=S[k],g=st.f>=1?Object.assign({id:'laev',grade:5},D.relics.laev.open):laevGear(st),old=ch.gear.weapon;
       /* 단계가 올라 새 무기로 바뀌어도 공방 정비(공격·회피 강화)와 정비 횟수는 이어진다 */
-      if(old&&(old.tune||old.tries)){g.fx=Object.assign({},g.fx);for(const [k,v] of Object.entries(old.tune||{}))g.fx[k]=(g.fx[k]||0)+v;g.tune=Object.assign({},old.tune);g.tries=old.tries||0}
+      if(old&&(old.tune||old.tries)){g.fx=Object.assign({},g.fx);for(const [k,v] of Object.entries(old.tune||{}))g.fx[k]=(g.fx[k]||0)+v;g.tune=Object.assign({},old.tune);g.tries=old.tries||0;g.craft=old.craft||0}
       A.atk+=g.fx.atk-((old&&old.fx.atk)||0);A.wx=g.wx;A.laev=st.f>=0.5?'open':'sealed';A.laevF=st.f;
       equip(ch,g);ch.stash=(ch.stash||[]).filter(x=>!['laev_sealed','laev_s1','laev_s2'].includes(x.id));
       L('sys',`  봉인이 풀린다 · 레바테인 ${st.n} (공+${g.fx.atk}, 피해 1d${g.wx.dice[1]}${st.f>=0.5?', 상대의 붉은 화염은 푸른 화염으로':''})`)}
@@ -5423,7 +5436,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
   const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
     pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
-    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
+    canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;
 }
