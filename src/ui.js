@@ -1358,10 +1358,10 @@ export function startUI(E,app){
   }
   /* 치유소 옆 의체 공방: 배우자의 예비 의체 (배우자가 죽음에 이를 때 한 벌을 쓰면 반드시 산다) */
   function vSpare(){
-    const ch=G.ch,b=ch.bond,S=CFG.bond.save&&CFG.bond.save.spare;if(!S||!b||b.st!=='married'||b.eternal)return '';
+    const ch=G.ch,b=ch.bond,S=CFG.bond.save&&CFG.bond.save.spare;if(!S||!E.spareFor(ch))return '';
     const c=E.spareCost(ch),have=b.spare||0,ok=E.spareOpen(ch)&&ch.money>=c;
     return `<div class="panel stack" style="gap:8px"><div class="row between"><b class="serif">예비 의체</b><span class="mono" style="color:var(--gold)">${E.money(c)}</span></div>
-      <p class="small dim">${esc(b.name||'곁의 사람')}의 몸에 맞춘 의체를 미리 짜 둔다. ${esc(b.name||'곁의 사람')}이(가) 죽음에 이를 때 한 벌을 쓰면 반드시 살아난다 (수명이 다했다면 ${S.yrs[0]}~${S.yrs[1]}년 더, 위험 때문이라면 ${S.grace}년 동안 위험이 닿지 않는다). 최대 ${S.max}벌, 살 때마다 값이 오른다.</p>
+      <p class="small dim">가족의 몸에 맞춘 의체를 미리 짜 둔다. 배우자나 자식이 죽음에 이를 때 한 벌을 쓰면 반드시 살아난다 (수명이 다했다면 ${S.yrs[0]}~${S.yrs[1]}년 더, 위험 때문이라면 ${S.grace}년 동안 위험이 닿지 않는다). 최대 ${S.max}벌, 살 때마다 값이 오른다.</p>
       ${UI.spareMsg?`<p class="good small">${esc(UI.spareMsg)}</p>`:''}
       <button class="btn" data-a="spare" ${ok?'':'disabled'}><b>예비 의체를 맞춘다</b><span class="mono small dim">맞춰 둔 의체 ${have}/${S.max}${have>=S.max?' · 더는 맡길 자리가 없다':ch.money<c?' · 돈이 모자란다':''}</span></button></div>`;
   }
