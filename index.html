@@ -4032,7 +4032,7 @@ function createEngine(D,{rng:rng0=Math.random}={}){
   const spareCost=ch=>{const S=BD.save.spare;return Math.round(S.base*Math.pow(S.mul,ch.spareBought||0)/100)*100};
   function saveOpts(ch,b,ageDie,dFx,dT,kid){   // kid: 자식의 수명 죽음 (2026-12-15: 자식에게도 같은 수단)
     const S=BD.save,X=D.bond.save;if(!S||!X)return [];const o=[],f=t=>bondFill(t,kid?{name:kid.n}:b),k=ageDie?'Age':'',sk=kid?{saveKid:kid.n}:{};
-    if(ch.flags&&ch.flags.bondGuard&&!ch.flags.rxUsed)o.push({l:X.rx.a,h:`성공하면 ${f("{n}이")} 혈귀가 되어 늙지도 죽지도 않는다 · 처방전은 한 번 쓰면 사라진다 · 그 뒤로 혈귀 사냥꾼이 찾아온다`,
+    if(ch.flags&&ch.flags.bondGuard&&!ch.flags.rxUsed)o.push({l:X.rx.a,h:`성공하면 혈귀가 되어 늙지도 죽지도 않는다 · 처방전은 한 번 쓰면 사라진다 · 그 뒤로 혈귀 사냥꾼이 찾아온다`,
       check:{s:null,dc:S.rx.dc,pure:true},ok:{t:f(X.rx.ok),fx:Object.assign({bondSave:'rx'},sk)},fail:{t:f(X.rx.fail)+' '+dT,fx:Object.assign({bondRxUsed:1},dFx)}});
     if((b.spare||0)>0)o.push({l:X.spare.a,h:`예비 의체 ${b.spare}벌 중 하나를 쓴다 · 반드시 산다 · `+(ageDie?`${S.spare.yrs[0]}~${S.spare.yrs[1]}년 더 곁에 있다`:`${S.spare.grace}년 동안 위험이 닿지 않는다`),ok:{t:f(X.spare.ok),fx:Object.assign({bondSave:'spare'+k},sk)}});
     const sc=surgCost(b);
