@@ -2435,13 +2435,14 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* ── 카두세우스-헤르메스(신탁대행자 해금 출생) ──
      다른 무기는 쥘 수 없고, 보관함에 둔 히든 무기(상점에서 팔지 않는 무기) 하나마다 CFG.herm.pool에서 무작위 강화 효과를 하나씩 얻는다.
      전투에서는 지령(☆) 카드로 적중한 횟수(타수)를 센다: 3타 트와(소형 무기 사출) · 6타 시스(보호막·호흡) · 9타 네프(퓨리오소 지급).
-     9타가 차면 퓨리오소를 쓸 때까지 타수가 쌓이지 않는다. 사이클마다 퓨리오소가 강해진다(레플리카 → 크레센도 → 라크리모사 크레센도) */
+     9타가 차면 퓨리오소를 쓸 때까지 타수가 쌓이지 않는다. 사이클마다 퓨리오소가 강해진다(레플리카 → 크레센도 → 라크리모사 크레센도).
+     플레이어의 타수는 전투가 끝나도 이어지고, 2차 강화부터 지령 적중 한 번에 2타씩 쌓인다(hermHit) */
   const isHidWpn=it=>!!it&&it.slot==='weapon'&&!!it.id&&it.id!=='w_herm'&&!D.items[it.id]&&!(D.weapons||[]).some(w=>w.id===it.id);
   function hermSync(ch){
     const w=ch.gear&&ch.gear.weapon;if(!w||w.id!=='w_herm')return;
     const Z=CFG.herm,n=(ch.stash||[]).filter(isHidWpn).length;
     ch.hermFx=ch.hermFx||[];while(ch.hermFx.length<n)ch.hermFx.push(d(Z.pool.length)-1);
-    const lv=ch.hermLv||0,key=n+'/'+lv;
+    const lv=ch.hermLv||0,key=n+'/'+lv+'/b';   // 끝의 표시는 설명 문구가 바뀌면 올린다(예전 저장의 무기 설명을 새로 고친다)
     if(w.hermK===key)return;
     const fx=Object.assign({},Z.base.fx,{}),kws=[],names=[];
     if(lv&&Z.lv[lv])for(const [k,v] of Object.entries(Z.lv[lv].fx))fx[k]=(fx[k]||0)+v;
@@ -2451,11 +2452,16 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const it={id:'w_herm',slot:'weapon',grade:5,lore,hermN:n,hermK:key,n:Z.base.n+(lv&&Z.lv[lv]?Z.lv[lv].n:''),e:Z.base.e+(lv&&Z.lv[lv]?` · ${Z.lv[lv].e}`:'')+(n?` · 보관한 히든 무기 ${n}개 · 강화: ${names.join(', ')}`:' · 보관한 히든 무기가 없다'),fx,wx};
     equip(ch,carryTune(w,it));ch.stash=(ch.stash||[]).filter(x=>x!==w);
   }
+  /* 플레이어의 타수는 전투가 끝나도 이어진다(ch.hermN, 받고 못 쓴 퓨리오소는 ch.hermWait). 2차 강화부터 지령 적중 한 번에 2타씩 쌓인다 (2026-12-17 제보: 한 전투에 9타가 거의 차지 않았다) */
   function hermHit(A,B,C,L,push){
-    const H=A.herm,Z=CFG.herm;H.n++;if(H.n%3!==0)return;
+    const H=A.herm,inc=A.isP&&C.ch&&(C.ch.hermLv||0)>=2?2:1;
+    for(let i=0;i<inc&&!(A.isP&&H.wait);i++){H.n++;if(A.isP&&C.ch)C.ch.hermN=H.n;if(H.n%3===0)hermStep(A,B,C,L,push)}
+  }
+  function hermStep(A,B,C,L,push){
+    const H=A.herm,Z=CFG.herm;
     const step=(H.n/3-1)%3;
     if(step===0){const bag=[];Z.weapons.forEach(w=>{for(let q=0;q<(w.w||1);q++)bag.push(w)});const W=bag[d(bag.length)-1];let note='';
-      if(W.dmg){hpLoss(C,B,W.dmg,L);note=`고정 피해 ${W.dmg}`}
+      if(W.dmg&&B.hp>0){hpLoss(C,B,W.dmg,L);note=`고정 피해 ${W.dmg}`}
       if(W.kw&&B.hp>0){const [k,n0]=W.kw,lim=k==='rupture'?CFG.rupture.max:k==='bleed'?bleedCap(B):k==='burn'?CFG.burn.max:CFG.stackCap;if((B[k]||0)<lim){B[k]=Math.min(lim,(B[k]||0)+n0);note+=(note?' · ':'')+`${D.keywords[k].n} +${n0}`}}
       if(W.shield){A.shield=Math.min(Math.max(CFG.shieldCap,A.shield||0),(A.shield||0)+W.shield);note+=(note?' · ':'')+`보호막 +${W.shield}`}
       L('kw',`  ${A.name} · 카두세우스 · "하나, 둘, 트와." · 금속 액체가 굳는다 · 무기: ${W.n} · ${B.name}에게 ${note}`);L('kw',`    "${W.line}"`);push({k:'herm',side:A.uid,txt:'트와 · 앞으로 여섯'})}
@@ -2463,7 +2469,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     else if(!A.isP){const lv=Math.min(3,H.n/9),F=Z.furi[lv];let tot=0;for(let h=0;h<F.hits;h++){let s=F.b;for(let q=0;q<F.dice;q++)s+=d(F.die);tot+=s}
       if(lv===3){A.hp=Math.max(1,A.hp-F.hpCost)}hpLoss(C,B,tot,L);
       L('kw',`  ${A.name} · 카두세우스 · "일곱 앞으로 둘, 여덟 앞으로 하나, 네프 완료." · ${D.cards['hm_f'+lv].n} · ${F.hits}번 공격 합계 ${tot}${lv===3?` · HP ${F.hpCost} 소모`:''}`);push({k:'herm',side:A.uid,txt:'네프 · 완료'})}
-    else{const lv=Math.min(3,H.n/9);H.wait=true;(A.grantWait=A.grantWait||[]).push('hm_f'+lv);L('kw',`  ${A.name} · 카두세우스 · "일곱 앞으로 둘, 여덟 앞으로 하나, 네프 완료." · ${D.cards['hm_f'+lv].n} 지급 (0코스트) · 쓰기 전까지 타수가 쌓이지 않는다`);push({k:'herm',side:A.uid,txt:'네프 · 완료'})}
+    else{const lv=Math.min(3,H.n/9);H.wait=true;if(C.ch)C.ch.hermWait='hm_f'+lv;(A.grantWait=A.grantWait||[]).push('hm_f'+lv);L('kw',`  ${A.name} · 카두세우스 · "일곱 앞으로 둘, 여덟 앞으로 하나, 네프 완료." · ${D.cards['hm_f'+lv].n} 지급 (0코스트) · 쓰기 전까지 타수가 쌓이지 않는다`);push({k:'herm',side:A.uid,txt:'네프 · 완료'})}
   }
   /* 테섭 전용: 해금 출생을 중간 연차에서 바로 시험하는 시작 상황 (UNLOCKTEST 빌드의 출생 화면에서만 쓴다) */
   function testPreset(G,key){
@@ -4455,7 +4461,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     hermSync(ch);
     const s=ch.stats,e=D.enemies[id];
     const P=mkEnt({uid:'P',hunger:ch.flags&&ch.flags.hunger?0:null,name:(eqT(ch)?`[${eqT(ch)}] `:'')+(ch.name||T.you),tt:eqT(ch)||'',color:ch.color,hp:ch.hp,maxHp:s.maxHp,atk:s.atk,eva:Math.max(0,s.eva-infEvaCut(ch)),spd:s.spd,
-      bleed:s.startBleed,breath:Math.min(CFG.breath.cap,s.startBreath||0),dmin:s.dmin,defUp:s.defUp,adv:s.adv,advDie:s.advDie||0,hwando:!!ch.hwando,resonance:!!ch.resonance,oracle:!!ch.oracle,middle:!!(ch.aff&&ch.aff.name==='중지'),bladeBoost:!!(ch.flags&&ch.flags.bladeBoost),kuroBoost:!!(ch.flags&&ch.flags.kuroBoost),scorp:isS(ch),wing:wingKey(ch),kuro:synOf(ch)==='kuro'&&synTier(ch.deck.length)>=2,blade:synOf(ch)==='blade'&&synTier(ch.deck.length)>=2,awl:synOf(ch)==='awl'&&synTier(ch.deck.length)>=2,synT:synOf(ch)?Math.max(0,synTier(ch.deck.length)):0,midDr:ch.aff&&ch.aff.name==='중지'?(CFG.middle.dr[ch.fi||0]||0):0,midEff:ch.aff&&ch.aff.name==='중지'?(CFG.middle.evaEff[ch.fi||0]??1):1,ring:!!(ch.aff&&ch.aff.name==='약지'),work:0,index:!!(ch.aff&&ch.aff.name==='검지')||!!(ch.o&&ch.o.herm),herm:(ch.gear.weapon&&ch.gear.weapon.wx&&ch.gear.weapon.wx.herm)?{n:0,wait:false}:null,thumb:!!(ch.aff&&ch.aff.name==='엄지'),ammo:ch.aff&&ch.aff.name==='엄지'?CFG.thumbAmmo.base+CFG.thumbAmmo.per*(ch.fi||0)+((ch.gear&&ch.gear.aug&&ch.gear.aug.dsp)?ch.gear.aug.dsp.ammo:0):0,thumbFi:ch.fi||0,deck:ch.deck,extraD2:(s.extraD2||0),dmgB:s.dmgB||0,burnHit:s.burnHit||0,pdie:s.pdie||6,hyeolchan:ch.race==='hyeolgwi',psycho:hasInn(ch,'psycho'),swift:hasInn(ch,'swift'),cg:cardGrade(ch.year,ch),rk:rankCardOf(ch),wx:ewxOf(ch),jobPassive:ch.job&&D.hiddenJobs[ch.job]?D.hiddenJobs[ch.job].passive||null:null,mark:!!ch.markOn,odin:!!ch.odin,odinMid:!!(ch.odin&&ch.aff&&ch.aff.name==='중지'),revenge:(ch.odin&&ch.aff&&ch.aff.name==='중지')?CFG.odin.midStart:0,bonB:bonCardB(ch),yeji:!!(ch.yeji||(ch.odin&&ch.o&&ch.o.n==='보냐텔리 가문')),dr:s.dr||0,regen:s.regen||0,kwPlus:(ch.colorPasv==='brand'?2:0)+(ch.aff&&ch.aff.name==='찰스 사무소'?1:0),singHeal:corpType(ch)&&corpType(ch).heal?Math.min((ch.corp.up2?corpType(ch).heal2Max:0)||corpType(ch).healMax||999,corpType(ch).heal+corpLv(ch)*corpType(ch).per):0,warpLead:corpType(ch)&&corpType(ch).lead?corpType(ch).lead+corpLv(ch)*(corpType(ch).leadPer||0):0,egoLight:(ch.ego||ch.egoApt)?M.light:0,egoRounds:M.lightRounds,augHunt:isN(ch)?CFG.nWing.augDmg:0,distorted:!!(ch.distForm&&(ch.packName===CFG.distort.packN||ch.packName===CFG.distort.packN2)),laev:laevState(ch.gear.weapon),laevF:laevFrac(ch.gear.weapon),isP:true});
+      bleed:s.startBleed,breath:Math.min(CFG.breath.cap,s.startBreath||0),dmin:s.dmin,defUp:s.defUp,adv:s.adv,advDie:s.advDie||0,hwando:!!ch.hwando,resonance:!!ch.resonance,oracle:!!ch.oracle,middle:!!(ch.aff&&ch.aff.name==='중지'),bladeBoost:!!(ch.flags&&ch.flags.bladeBoost),kuroBoost:!!(ch.flags&&ch.flags.kuroBoost),scorp:isS(ch),wing:wingKey(ch),kuro:synOf(ch)==='kuro'&&synTier(ch.deck.length)>=2,blade:synOf(ch)==='blade'&&synTier(ch.deck.length)>=2,awl:synOf(ch)==='awl'&&synTier(ch.deck.length)>=2,synT:synOf(ch)?Math.max(0,synTier(ch.deck.length)):0,midDr:ch.aff&&ch.aff.name==='중지'?(CFG.middle.dr[ch.fi||0]||0):0,midEff:ch.aff&&ch.aff.name==='중지'?(CFG.middle.evaEff[ch.fi||0]??1):1,ring:!!(ch.aff&&ch.aff.name==='약지'),work:0,index:!!(ch.aff&&ch.aff.name==='검지')||!!(ch.o&&ch.o.herm),herm:(ch.gear.weapon&&ch.gear.weapon.wx&&ch.gear.weapon.wx.herm)?{n:ch.hermN||0,wait:!!ch.hermWait}:null,thumb:!!(ch.aff&&ch.aff.name==='엄지'),ammo:ch.aff&&ch.aff.name==='엄지'?CFG.thumbAmmo.base+CFG.thumbAmmo.per*(ch.fi||0)+((ch.gear&&ch.gear.aug&&ch.gear.aug.dsp)?ch.gear.aug.dsp.ammo:0):0,thumbFi:ch.fi||0,deck:ch.deck,extraD2:(s.extraD2||0),dmgB:s.dmgB||0,burnHit:s.burnHit||0,pdie:s.pdie||6,hyeolchan:ch.race==='hyeolgwi',psycho:hasInn(ch,'psycho'),swift:hasInn(ch,'swift'),cg:cardGrade(ch.year,ch),rk:rankCardOf(ch),wx:ewxOf(ch),jobPassive:ch.job&&D.hiddenJobs[ch.job]?D.hiddenJobs[ch.job].passive||null:null,mark:!!ch.markOn,odin:!!ch.odin,odinMid:!!(ch.odin&&ch.aff&&ch.aff.name==='중지'),revenge:(ch.odin&&ch.aff&&ch.aff.name==='중지')?CFG.odin.midStart:0,bonB:bonCardB(ch),yeji:!!(ch.yeji||(ch.odin&&ch.o&&ch.o.n==='보냐텔리 가문')),dr:s.dr||0,regen:s.regen||0,kwPlus:(ch.colorPasv==='brand'?2:0)+(ch.aff&&ch.aff.name==='찰스 사무소'?1:0),singHeal:corpType(ch)&&corpType(ch).heal?Math.min((ch.corp.up2?corpType(ch).heal2Max:0)||corpType(ch).healMax||999,corpType(ch).heal+corpLv(ch)*corpType(ch).per):0,warpLead:corpType(ch)&&corpType(ch).lead?corpType(ch).lead+corpLv(ch)*(corpType(ch).leadPer||0):0,egoLight:(ch.ego||ch.egoApt)?M.light:0,egoRounds:M.lightRounds,augHunt:isN(ch)?CFG.nWing.augDmg:0,distorted:!!(ch.distForm&&(ch.packName===CFG.distort.packN||ch.packName===CFG.distort.packN2)),laev:laevState(ch.gear.weapon),laevF:laevFrac(ch.gear.weapon),isP:true});
+    if(P.herm&&ch.hermWait&&D.cards[ch.hermWait])(P.grantWait=P.grantWait||[]).push(ch.hermWait);   // 지난 전투에서 받고 못 쓴 퓨리오소는 다음 전투 첫 라운드에 다시 들어온다
     if(ch.flags&&ch.flags.redMist&&ch.gear&&ch.gear.weapon&&ch.gear.weapon.id==='w_mimicry_p'){P.rmGauge=0;P.rmOpen=0}
     if(ch.flags&&ch.flags.redMist&&CFG.redMist.shieldPct)P.shield=Math.max(P.shield||0,Math.round(s.maxHp*CFG.redMist.shieldPct));   // 붉은 안개 책장: 전투 시작 때 보호막
     if(ch.infinite&&ch.pact){P.bleed=(P.bleed||0)+pactN(ch,'bleedst');const sh=Math.round(P.maxHp*pactV(ch,'shieldst'));if(sh>0)P.shield=Math.max(P.shield||0,sh)}
@@ -4896,7 +4903,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(A.dsp&&B.hp>0){const k=A.dsp.cycle[(A.dspN||0)%A.dsp.cycle.length];A.dspN=(A.dspN||0)+1;const lim=Math.min(5,k==='rupture'?CFG.rupture.max:k==='bleed'?bleedCap(B):CFG.stackCap),nm={burn:'소이탄',rupture:'관통탄',bleed:'갈고리탄'}[k];if((B[k]||0)<lim){B[k]=Math.min(lim,(B[k]||0)+1);L('kw',`  ${A.name} · 데스페라도 · ${nm} · ${B.name}에게 ${D.keywords[k].n} +1`)}}}
     if(c.t==='atk'&&c.serum)addSerum(A,c,L);
     if(c.t==='atk'&&A.wx&&A.wx.accel&&A.accRound!==C.round&&(A.accel||0)<A.wx.accel.max){A.accRound=C.round;A.accel=(A.accel||0)+1;L('kw',`${A.name} · 가속 ${A.accel}/${A.wx.accel.max} (명중·회피 +${A.accel*A.wx.accel.hit})`)}
-    if(c.hermF&&A.herm&&A.herm.wait){A.herm.wait=false;L('kw',`${A.name} · 퓨리오소 · 타수가 다시 쌓인다 (${A.herm.n}타)`)}
+    if(c.hermF&&A.herm&&A.herm.wait){A.herm.wait=false;if(A.isP&&C.ch)C.ch.hermWait=null;L('kw',`${A.name} · 퓨리오소 · 타수가 다시 쌓인다 (${A.herm.n}타)`)}
     for(let h=0;h<hits;h++){
       if(A.hp<=0||B.hp<=0)return;
       /* 출혈: 공격할 때마다(명중 여부 무관) 스택만큼 피해, 그 뒤 1 감소 */
@@ -5176,7 +5183,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
       if(A.awl&&A.synT>=2){const mk=CFG.syn['밤의 송곳'].mark;let g=(B.bleed>0?mk.bleed:0)+(A.lead&&!A.awlMk?mk.lead:0);A.awlMk=true;if(g>0){A.awlMark=Math.min(mk.cap,(A.awlMark||0)+g);L('kw',`  ${A.name} · 급소 +${g} (지금 ${A.awlMark}/${mk.cap})`)}}
       if(A.awl&&A.synT>=3&&A.lead&&!A.awlUsed&&B.hp>0){A.awlUsed=true;B.bleed=Math.min(bleedCap(B),B.bleed+1);L('kw',`  ${A.name} · 선공 첫 적중 · ${B.name}에게 출혈 +1 (지금 ${B.bleed})`);if(A.kuro)addCloud(A,L)}
       if(A.ring&&A.work<CFG.ring.max){A.work++;L('kw',`  ${A.name} · 작품 ${A.work}/${CFG.ring.max}`)}
-      if(A.herm&&B.hp>0&&(A.isP?(!A.herm.wait&&A.starId&&c===D.cards[A.starId]):true))hermHit(A,B,C,L,push);   // 지령(☆) 카드로 적중한 만큼 타수가 쌓인다
+      if(A.herm&&(A.isP?(!A.herm.wait&&A.starId&&c===D.cards[A.starId]):B.hp>0))hermHit(A,B,C,L,push);   // 지령(☆) 카드로 적중한 만큼 타수가 쌓인다 (플레이어는 상대를 쓰러뜨린 마지막 적중도 센다, 2026-12-17)
       if(A.nailHit&&B.hp>0){const n=B.aug?Math.max(CFG.nail.augHit,A.nailHit):A.nailHit;B.nail=Math.min(CFG.nail.cap,(B.nail||0)+n);L('kw',`  ${B.name}에게 못 +${n} (지금 ${B.nail})`);if(A.nailAuto&&B.nail>=(CFG.nail.autoAt||CFG.nail.cap)){const used=B.nail;B.nail=0;L('kw',`  ${A.name} · 운명 · 못 ${used}개가 쌓여 저절로 흐트러짐으로 바뀐다`);addStagger(C,B,Math.round(used*CFG.nail.autoMul),L)}}
       if(A.tbExec&&A.isP&&B.hp>0&&(B.nail||0)>=CFG.taboo.execNail&&C.tbExecR!==C.round){C.tbExecR=C.round;C.tbExecN=(C.tbExecN||0)+1;const x=CFG.taboo.execDmg+(A.tbMarks||0)*CFG.taboo.execPer,h=Math.min(CFG.taboo.execHeal,A.maxHp-A.hp);B.hp=Math.max(1,B.hp-x);A.hp+=h;L('kw',`  ${A.name} · 집행 · ${B.name}에게 확정 일격 ${x}${h>0?` · HP +${h}`:''}`)}
       if(c.nailBurst&&B.hp>0&&(B.nail||0)>0){const used=c.nailBurst.keep?Math.ceil(B.nail/2):B.nail;B.nail-=used;L('kw',`  ${B.name} · 못 ${used}개를 흐트러짐으로`);addStagger(C,B,Math.round(used*c.nailBurst.mul)+(c.nailBurst.add||0),L)}
