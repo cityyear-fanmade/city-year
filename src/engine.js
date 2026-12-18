@@ -4475,7 +4475,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const up=Math.floor(grow/S_.atkEvery)+(e.hidden?H_.atk+Math.floor(hy/HL.atkEvery):0),xa=X_.atk*g;
     /* 보스별 난이도 보정(hard): 체력 배수, 공격·회피 가산 */
     /* 하드 · G사 병기 전쟁(2026-12-15): 몰락 전 전쟁 임무의 적은 이미 전용 보정(trial)을 받으므로 하드 보정을 줄인다. 몰락 뒤에는 원래 하드 보정 */
-    const HZ_=ch.hard&&ch.o&&ch.o.key==='gweapon'&&!(ch.flags&&ch.flags.gw_fall)&&gwRoute()&&gwRoute().trial&&gwRoute().trial[id]&&CFG.hard.gwWar||CFG.hard;
+    const HZ_=ch.hard&&ch.o&&ch.o.key==='gweapon'&&!(ch.flags&&ch.flags.gw_fall)&&gwRoute()&&gwRoute().trial&&gwRoute().trial[id]&&CFG.hard.gwWar||(ch.hard&&(id===CFG.endless.finalFirst||id===CFG.endless.finalNext)&&CFG.hard.finalWar)||CFG.hard;
     const IM_=ch.infinite&&id===X_.final?(ch.infImp||0):0;
     const SI_=ch.infinite?Math.max(0,gradeRaw(yH)-X_.grades.length+1):0;
     const hd=e.hard||null,nm=e.names&&e.names.length?CFG.named:null,tr=ch.corp&&ch.corp.trial===id?CFG.corp.trial[id]:ch.rb&&ch.rb.headSeen&&CFG.rb.trial[id]||(()=>{const R_=routeOf(ch)||(ch.o&&ch.o.key==='gweapon'&&ch.flags&&ch.flags.gw_fall?gwRoute():null);return R_&&((R_.guest&&ch.rt&&ch.rt.guestFoe===id&&!(ch.infinite&&(ch.year||0)>routeEnd())&&guestMul(ch,R_))||(R_.trial&&R_.trial[id])||(R_.trialAlone&&!(ch.flags&&(ch.flags.bm_void||ch.flags.bm_keep))&&R_.trialAlone[id])||(R_.trialMood&&ch.flags&&(ch.flags.bm_void||ch.flags.bm_keep)&&R_.trialMood[id]))||null})()||(ch.sisDone&&CFG.sis.trial&&CFG.sis.trial[id]&&CFG.sis.trial[id][ch.sisDone.fac])||null,ehh0_=Math.round((hd?eh*(EZ?1+((hd.hp||1)-1)*EZ.bossHard:(hd.hp||1)):eh)*(nm?nm.hp:1)*(tr?tr.hp:1)*(ch.hard?HZ_.hp:1)*(EZ?EZ.hp*(EZ.boss&&EZ.boss[id]||1):1)*(1+CFG.infinite.impPer*IM_)*Math.pow(1+CFG.infinite.hpGrow,Math.min(SI_,CFG.infinite.hpGrowCap)));
@@ -4581,6 +4581,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     activeC=C;
     if(ch.mindDead&&!ch.ego&&!ch.distForm)mindBreak(C);
     newRound(C);
+    if(P.laev&&P.isP)laevCount(P,0,(t,x)=>{if(C.quiet)return;C.log.push({t,s:x});C.cur.push({t,s:x})});   /* 레벨로 닿은 레바테인 해방 단계는 전투 시작 때 바로 풀린다 */
     return C;
   }
   /* 순서: 1d100 + 속도×2 (+ 지난 라운드에 뒤처졌으면 추격 보정).
@@ -4832,7 +4833,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   function laevCount(A,n,L){
     const C=activeC;if(!C||!A.laev||!A.isP||A.laevF>=1)return;
     const ch=C.ch,S=CFG.laev.stages;ch.laevN=(ch.laevN||0)+n*(A.laevA&&CFG.laevO?CFG.laevO.A.countMul:1);
-    let k=-1;for(let i=0;i<S.length;i++)if(ch.laevN>=S[i].at)k=i;
+    let k=-1;for(let i=0;i<S.length;i++)if(ch.laevN>=S[i].at||(S[i].lv&&(ch.lv||0)>=S[i].lv))k=i;
+    if(k>=0&&ch.laevN<S[k].at)ch.laevN=S[k].at;   /* 레벨로 풀린 단계는 화염 횟수도 그 단계 문턱까지 채운다 */
     const cur=A.laevF>=0.5?1:A.laevF>=0.25?0:-1;
     if(k>cur){const st=S[k],g=st.f>=1?Object.assign({id:'laev',grade:5},D.relics.laev.open):laevGear(st),old=ch.gear.weapon;
       /* 단계가 올라 새 무기로 바뀌어도 공방 정비(공격·회피 강화)와 정비 횟수는 이어진다 */
@@ -4840,7 +4842,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       A.atk+=g.fx.atk-((old&&old.fx.atk)||0);A.wx=g.wx;A.laev=st.f>=0.5?'open':'sealed';A.laevF=st.f;
       equip(ch,g);ch.stash=(ch.stash||[]).filter(x=>!['laev_sealed','laev_s1','laev_s2'].includes(x.id));
       L('sys',`  봉인이 풀린다 · 레바테인 ${st.n} (공+${g.fx.atk}, 피해 1d${g.wx.dice[1]}${st.f>=0.5?', 상대의 붉은 화염은 푸른 화염으로':''})`)}
-    else{const nx=S.find(x=>ch.laevN<x.at);if(nx)L('kw',`  레바테인 ${ch.laevN}/${nx.at} · 다음 ${nx.n}`)}
+    else if(n>0){const nx=S.find(x=>ch.laevN<x.at);if(nx)L('kw',`  레바테인 ${ch.laevN}/${nx.at} · 다음 ${nx.n}${nx.lv?` (또는 Lv ${nx.lv})`:''}`)}
   }
   /* 흑운회 구름: 출혈을 걸거나 맞을 때마다 +1, max에 닿으면 흑운 (라운드 끝에 reset로 돌아온다) */
   function addCloud(X,L){
