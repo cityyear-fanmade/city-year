@@ -4408,14 +4408,21 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
   /* 푸른 화염: 해방 레바테인에게 화상을 받은 쪽(blue), 또는 화상 blueAt 이상 */
   /* 카드 등급: 연차가 쌓이면 공격 카드가 강해지는 주인공 보정. 쉬움에서는 받지 않는다 */
   /* 조직 서열별 카드 강화(config rankCard): 이 조직의 전용 카드 객체 집합과 현재 서열의 보너스. 없으면 null */
+  /* 소지 표식(+소지)을 다른 소속과 겸하면 서열 카드 강화와 별 카드 강화 중 센 쪽을 쓴다. 정식 소지(소지 한 곳)는 별 카드 강화만.
+     (2026-12-18 제보: 표식이 생기면 원래 손가락·조직의 서열 강화가 별 0개 표로 덮여 사라졌다) */
   function rankCardOf(ch){
-    if(ch&&ch.pinky&&!ch.hw&&CFG.rankCardF['소지']){const tab=CFG.rankCardF['소지'],t=tab[Math.min((ch.pinkyKeys||[]).length,tab.length-1)];return t&&(t.dice||t.b||t.hit)?{dice:t.dice,b:t.b,hit:t.hit,set:null}:null}
-    const a=ch&&ch.aff;if(!a||a.type!=='finger'||ch.hw)return null;
-    const org=!!CFG.syn[a.name],tab=org?CFG.rankCard:CFG.rankCardF[a.name];if(!tab)return null;
-    const t=tab[Math.min(Math.max(ch.fi||0,0),tab.length-1)];if(!t||!(t.dice||t.b||t.hit))return null;
-    if(!org)return {dice:t.dice,b:t.b,hit:t.hit,set:null};   /* 전용 카드팩이 없는 손가락: 덱의 모든 공격 카드 */
-    const F=D.fingers[a.name];if(!F||!F.pack)return null;
-    const ids=[...F.pack,...(F.ranks||[]).flatMap(r=>r.cards||[])];return {dice:t.dice,b:t.b,hit:t.hit,set:new Set(ids.map(i=>D.cards[i]).filter(Boolean))}}
+    if(!ch||ch.hw)return null;
+    let pk=null;
+    if(ch.pinky&&CFG.rankCardF['소지']){const tab=CFG.rankCardF['소지'],n=(ch.pinkyKeys||[]).length,t=tab[Math.min(n,tab.length-1)];if(t&&(t.dice||t.b||t.hit))pk={dice:t.dice,b:t.b,hit:t.hit,set:null,src:'pinky',n}}
+    if(ch.pinkyFull)return pk;
+    const rk=(()=>{const a=ch.aff;if(!a||a.type!=='finger')return null;
+      const org=!!CFG.syn[a.name],tab=org?CFG.rankCard:CFG.rankCardF[a.name];if(!tab)return null;
+      const t=tab[Math.min(Math.max(ch.fi||0,0),tab.length-1)];if(!t||!(t.dice||t.b||t.hit))return null;
+      if(!org)return {dice:t.dice,b:t.b,hit:t.hit,set:null,src:'rank'};   /* 전용 카드팩이 없는 손가락: 덱의 모든 공격 카드 */
+      const F=D.fingers[a.name];if(!F||!F.pack)return null;
+      const ids=[...F.pack,...(F.ranks||[]).flatMap(r=>r.cards||[])];return {dice:t.dice,b:t.b,hit:t.hit,set:new Set(ids.map(i=>D.cards[i]).filter(Boolean)),src:'rank',org:true}})();
+    if(!pk||!rk)return pk||rk;
+    const sc=x=>(x.dice||0)*4+(x.b||0)+(x.hit||0)/2;return sc(pk)>=sc(rk)?pk:rk}
   const cardGrade=(y,ch)=>ch&&ch.easy?CFG.cardGrade[0]:[...CFG.cardGrade].reverse().find(g=>(y||1)>=g.from)||CFG.cardGrade[0];
   /* 레바테인 해방 단계: 봉인(0) · 1단계 ¼ · 2단계 ½ · 완료 1 */
   const LAEV_F={laev_sealed:0,laev_s1:0.25,laev_s2:0.5,laev:1};
@@ -5482,7 +5489,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
     return {n,rows,chain:chainSim(n,false),grown:chainSim(n,true),chainIds:chainIds()};
   }
 
-  const API={D,unknownReqs,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
+  const API={D,unknownReqs,rankCardOf,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
     pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
     canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,spareFor,spareOpen,spareCost,buySpare,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
