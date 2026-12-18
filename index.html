@@ -8105,6 +8105,7 @@ function startUI(E,app){
     T(()=>{const c=specCat();r.gears=Object.keys(c.g);r.packs=Object.keys(c.p)});
     T(()=>{r.lovers={};for(const [rk,R] of Object.entries((D.bond&&D.bond.routes)||{}).filter(([,R_])=>!R_.sis||CFG.sis.bond))for(let vi=0;vi<(R.variants?R.variants.length:1);vi++)r.lovers[rk+':'+vi]=2});
     T(()=>{r.symbols=SYMS.map(x=>x.id)});
+    T(()=>{r.hardO=(D.hiddenOrigins||[]).map(x=>x.roll).filter(Boolean)});
     r.hardClear=Math.max(1,r.hardClear||0);r.easyClear=Math.max(1,r.easyClear||0);r.runs=Math.max(99,r.runs||0);
     T(()=>{r.best={years:Math.max(REC_MAXYR,r.best.years||0),lv:Math.max(60,r.best.lv||0),grade:CFG.endless.grades.length-1}});
     return r}
@@ -9612,7 +9613,8 @@ function startUI(E,app){
       ${vUpdates()}
       ${vPlaytest()}
       <div class="stack">${vContinue()}${vHardToggle()}<button class="btn ${loadSave()?'':'primary'}" data-a="start" ${expired()?'disabled':''}>${loadSave()?'<b>새로 시작하기</b><span class="dim small">저장된 판은 지워진다</span>':'태어난다'}</button>
-      ${UI.confirmNew?`<p class="small bad">저장된 판이 지워진다. 정말 새로 시작하려면 ${UI.confirmNew==='daily'?'오늘의 시드':UI.confirmNew==='hiddentry'?'히든 태생 해보기':'새로 시작하기'}를 한 번 더 누른다.</p>`:''}
+      ${vMemStart()}
+      ${UI.confirmNew?`<p class="small bad">저장된 판이 지워진다. 정말 새로 시작하려면 ${UI.confirmNew==='daily'?'오늘의 시드':UI.confirmNew==='hiddentry'?'히든 태생 해보기':String(UI.confirmNew).startsWith('mem')?'고른 기억된 출생':'새로 시작하기'}를 한 번 더 누른다.</p>`:''}
       ${typeof window!=='undefined'&&window.CITY_HIDDENTRY?`<button class="btn" data-a="hiddentry" ${expired()?'disabled':''} style="border-color:var(--gold)"><b>히든 태생 해보기</b><span class="dim small">테섭 전용 · 「어느 유적의 작은 아우」로 시작한다 (레바테인 출생 시험)</span></button>`:''}
       ${typeof window!=='undefined'&&window.CITY_HIDDENTRY?`<details class="panel small" style="text-align:left"><summary><b>테섭에서 볼 것</b> <span class="dim">· 본섭과 달라진 점</span></summary><ul style="margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:5px"><li><b>히든 태생 해보기</b> · 이 테섭 전용 출생으로 바로 시작한다. 유적 인트로에서 고른 길에 따라 시작이 크게 달라진다. 두 길을 모두 해 보고, 장면 문장·전투 손맛·난이도를 알려 주세요.</li><li><b>가족 이야기</b> · 결혼·아이·사별 뒤의 가족 사건이 새로 33편. 본섭보다 가족 사건을 훨씬 자주 본다. 너무 잦거나 드문지, 이름이 제대로 들어가는지 봐 주세요. (아직 한국어만)</li><li><b>시지프 인연</b> · 2막 끝에서 시지프의 인물과 인연을 맺는다(4줄기). 줄기가 끝까지 이어지는지, 말투가 어색한 곳.</li><li><b>무한 모드-베타</b> · 1000살 엔딩 뒤 「베타」: 해가 흐르지 않고 죽을 때까지 전투만. 몇 판 버티는지, 끝낼 때 화면이 자연스러운지.</li><li><b>조정·수정</b> · 르누아르 보존·바랄 체력, 원레그 문장, 이어 가는 선택이 엔딩 문구 바로 아래로, 연출 중 화면 이동 오류 수정, 기록실 탭 배치.</li></ul><p class="dim" style="margin:6px 0 0">테섭 기록은 본섭으로 넘어가지 않는다 · 해금 출생·직업은 모두 열려 있다</p></details>`:''}
       <button class="btn" data-a="daily" ${expired()||(typeof window!=='undefined'&&window.CITY_HIDDENTRY)?'disabled style="display:none"':''}><b>오늘의 시드</b><span class="dim small">${todayKey()} · 오늘은 모두가 같은 출생으로 시작한다${(()=>{const d=loadDaily()[todayKey()];return d&&d.best?` · 오늘 ${d.n}회 도전 · 최고 ${d.best.w?'완주':d.best.y+'년'}`:''})()}</span></button>
@@ -9982,7 +9984,7 @@ const V1120SEC=[['🆕 카드',[
   const V1131SEC=[['🔧 조정과 수정',['황금 재료(황금가죽 · 황금실)를 어디서 얻는지 확인하는 방법을 개선했습니다.','키워드 설명에 덱 시너지를 추가했습니다.']]];
   const V1140SEC=[['🆕 가족 이야기',['결혼하거나 아이가 생긴 뒤에 겪는 가족 이야기가 30편 넘게 늘었습니다.','어디에 소속되어 있는지에 따라 다른 가족 이야기가 나옵니다.']],['🆕 시지프 인연',['사라졌던 시지프 백화점 인연 이벤트를 다시 만들었습니다.','백화점에서 만난 사람들과도 인연을 이어 갈 수 있습니다.','백화점에서 만난 몇몇 사람과는 결혼할 수도 있습니다.']],['🆕 새 히든 출생',['출생 굴림 어딘가에 새 히든 출생이 하나 숨어 있습니다. 어떤 삶인지는 직접 만나 보세요.']],['🆕 1000살 그 뒤',['1000살 엔딩 뒤에 새 선택지 「무한 모드-베타」가 생겼습니다. 어떤 곳인지는 직접 확인해 보세요.','무한 모드에서 가끔 낯익은 상대가 나타납니다.']],['🔧 조정과 수정',['시지프에서 나온 뒤에도 르누아르의 보존이 유지되도록 고치고, 밸런스를 조정했습니다.','제 2막의 마지막 등급 전투가 다른 사건 때문에 건너뛰어지던 문제를 고쳤습니다.','엔딩 뒤 이어 가는 선택지가 엔딩 문구 바로 아래에 나옵니다.','연출 도중 다른 화면으로 넘어가면 오류가 나던 문제를 고쳤습니다.','카드 목록의 키워드 거르기에 지금 가진 카드의 키워드만 나옵니다.','중지의 받는 피해 감소가 정보 화면에 표시됩니다.','무한 모드 후반의 진행 속도를 조정했습니다.','기록실 탭 배치와 PC 첫 화면의 언어 버튼을 정리하고, 어색한 문장을 다듬었습니다.']]];
   const V1150SEC=[['🆕 새 소식',['날개 입사 시험에 성공하면 가끔 S사에서 서신이 옵니다. S사에서는 「살」에 따라 곰 사냥·범 사냥 카드가 강해집니다.','흑운회의 정상에 오르면 누군가 찾아옵니다. 이기면 전용 책장과 무기를 얻습니다.','결혼 뒤 아이를 가질지 직접 정할 수 있습니다. 부부 이야기도 늘었습니다.']],['⚖️ 밸런스 조정',['무한 모드 계약: 선공의 권리와 되감기는 2번까지만 고를 수 있습니다. 선공의 권리로 더해지는 피해는 상대 최대 HP의 25%까지입니다.','무한 모드에서 1000세를 넘긴 뒤에는 어긋난 자리를 넘길 때마다 적 체력이 조금씩 늘어납니다.']],['🔧 수정',['이미 작은형님 이상인데 「형님의 시험」에서 승급을 안내하던 문제를 고쳤습니다.','서열에 맞지 않는 사건·상대가 나오던 문제를 고쳤습니다.','조직·사무소·협회·날개·손가락을 고를 때 무작위 소속에 먼저 들어가던 문제를 고쳤습니다. 다른 조직의 책장을 받은 저장은 불러올 때 고른 조직의 책장으로 바뀝니다.','뒤틀림이 안정된 뒤 효과 부여와 새 책장을 쓰지 못하던 문제를 고쳤습니다.','뒤틀린 뒤 인연이 멈춰 있던 문제를 고쳤습니다. 뒤틀렸을 때와 안정된 뒤의 인연 이야기가 생겼습니다.','인연 이름 뒤에 조사가 틀리게 붙던 문제를 고쳤습니다.']]];
-  const V1160SEC=[['🆕 새 날개 2곳',['날개를 고를 때 T사 · Q사 날개가 생겼습니다. 날개마다 전용 책장 10장이 있습니다.','T사 「시간 징수」: 상대에게 진동을 고지서처럼 붙이고, 징수 카드로 거둬 시간으로 쌓습니다. 쌓인 시간만큼 빨라지고 세지며, 집행 카드로 한꺼번에 고정 피해를 줍니다.','Q사 「부적」: 적중할 때 부적을 붙여 파열과 속박을 겁니다. 주살 카드로 부적을 태우거나 쌓인 파열을 한꺼번에 터뜨립니다.']],['🆕 손가락 사건',['손가락 소속 사건을 늘렸습니다. 엄지 · 검지 · 중지에 새 사건이 생겼습니다.','약지에서는 화파를 고르면 몇 해에 걸쳐 이어지는 이야기가 생겼습니다. 과제, 채점, 경매, 제자 사건도 생겼습니다.']],['💰 돈 쓰는 곳',['장인 강화: 정비를 모두 마친 장비를 장인에게 맡기면 돈을 내고 공격이나 회피를 +1씩 올립니다. 반드시 오르고, 맡길 때마다 값이 오릅니다.','예비 의체: 치유소에서 가족의 몸에 맞춘 예비 의체를 미리 맞춰 둘 수 있습니다(최대 3벌).']],['💍 인연 · 가족',['뒤틀린 상태에서 볼 수 있는 인연 이야기를 몇 개 추가했습니다.','배우자나 자식이 죽음에 이를 때 붙잡을 방법이 생겼습니다. 예비 의체를 쓰면 반드시 살아나고, 뒷골목 의사에게 돈을 내고 맡겨 볼 수도 있습니다.','어떤 전리품에도 같은 쓰임이 생겼습니다.']],['🔧 조정과 수정',['르누아르 편에서도 지은 황금가죽 망토를 입힐 수 있습니다.','특색 색에 노란색이 생겼습니다.','하드 모드의 G사 병기 초반 전쟁이 너무 어렵던 것을 완화했습니다.','일부 해금 출생 전용 무기의 타수가 전투가 끝나도 이어지고, 상대를 쓰러뜨린 마지막 적중도 셉니다. 2차 강화부터 더 빨리 쌓입니다.','하드 모드의 마지막 등급 연전이 너무 어렵던 것을 완화했습니다.','일부 숨은 출생의 봉인된 무기가 레벨이 오를 때도 한 단계씩 풀립니다.']],['🐞 버그 수정',['1000년 엔딩 뒤 무한 웨이브에서 히든 보스를 쓰러뜨리면 결과 문장 자리에 「null」이 나오던 문제를 고쳤습니다.','무한 모드에서 소지에 들어가면 소지의 도(인·의·예·지) 사건이 오랫동안 나오지 않던 문제를 고쳤습니다. 이제 정해진 간격으로 찾아옵니다.','시지프 백화점의 인연 관련 버그를 고쳤습니다.','일부 숨은 출생 전용 카드의 피해 보정이 적용되지 않던 문제를 고쳤습니다.','르누아르 · 르카키 책장의 일부 카드에서 보호막이나 속도에 따른 피해 증가가 적용되지 않던 문제를 고쳤습니다.']],['🌐 번역',['새로 들어간 문장을 일본어와 영어로 옮겼습니다.']]];
+  const V1160SEC=[['🆕 새 날개 2곳',['날개를 고를 때 T사 · Q사 날개가 생겼습니다. 날개마다 전용 책장 10장이 있습니다.','T사 「시간 징수」: 상대에게 진동을 고지서처럼 붙이고, 징수 카드로 거둬 시간으로 쌓습니다. 쌓인 시간만큼 빨라지고 세지며, 집행 카드로 한꺼번에 고정 피해를 줍니다.','Q사 「부적」: 적중할 때 부적을 붙여 파열과 속박을 겁니다. 주살 카드로 부적을 태우거나 쌓인 파열을 한꺼번에 터뜨립니다.']],['🆕 손가락 사건',['손가락 소속 사건을 늘렸습니다. 엄지 · 검지 · 중지에 새 사건이 생겼습니다.','약지에서는 화파를 고르면 몇 해에 걸쳐 이어지는 이야기가 생겼습니다. 과제, 채점, 경매, 제자 사건도 생겼습니다.']],['🆕 기억된 출생',['하드 모드로 제 2막까지 끝낸 숨은 출생은 첫 화면의 「기억된 출생으로 시작」에서 직접 고를 수 있습니다.']],['💰 돈 쓰는 곳',['장인 강화: 정비를 모두 마친 장비를 장인에게 맡기면 돈을 내고 공격이나 회피를 +1씩 올립니다. 반드시 오르고, 맡길 때마다 값이 오릅니다.','예비 의체: 치유소에서 가족의 몸에 맞춘 예비 의체를 미리 맞춰 둘 수 있습니다(최대 3벌).']],['💍 인연 · 가족',['뒤틀린 상태에서 볼 수 있는 인연 이야기를 몇 개 추가했습니다.','배우자나 자식이 죽음에 이를 때 붙잡을 방법이 생겼습니다. 예비 의체를 쓰면 반드시 살아나고, 뒷골목 의사에게 돈을 내고 맡겨 볼 수도 있습니다.','어떤 전리품에도 같은 쓰임이 생겼습니다.']],['🔧 조정과 수정',['르누아르 편에서도 지은 황금가죽 망토를 입힐 수 있습니다.','특색 색에 노란색이 생겼습니다.','하드 모드의 G사 병기 초반 전쟁이 너무 어렵던 것을 완화했습니다.','일부 해금 출생 전용 무기의 타수가 전투가 끝나도 이어지고, 상대를 쓰러뜨린 마지막 적중도 셉니다. 2차 강화부터 더 빨리 쌓입니다.','하드 모드의 마지막 등급 연전이 너무 어렵던 것을 완화했습니다.','일부 숨은 출생의 봉인된 무기가 레벨이 오를 때도 한 단계씩 풀립니다.']],['🐞 버그 수정',['1000년 엔딩 뒤 무한 웨이브에서 히든 보스를 쓰러뜨리면 결과 문장 자리에 「null」이 나오던 문제를 고쳤습니다.','무한 모드에서 소지에 들어가면 소지의 도(인·의·예·지) 사건이 오랫동안 나오지 않던 문제를 고쳤습니다. 이제 정해진 간격으로 찾아옵니다.','시지프 백화점의 인연 관련 버그를 고쳤습니다.','일부 숨은 출생 전용 카드의 피해 보정이 적용되지 않던 문제를 고쳤습니다.','르누아르 · 르카키 책장의 일부 카드에서 보호막이나 속도에 따른 피해 증가가 적용되지 않던 문제를 고쳤습니다.']],['🌐 번역',['새로 들어간 문장을 일본어와 영어로 옮겼습니다.']]];
   const NOTICE={id:'v11.6.0-1218',t:'도시의 한 해 '+VERSION+' · 테섭 새 소식',
     note:'테섭에 먼저 올린 업데이트 예정 내용입니다. 본섭에는 확인을 마친 것부터 반영됩니다. 이 공지는 업데이트 이후 처음 새로 고침한 분께 한 번만 표시됩니다. 확인을 누르면 다시 뜨지 않고, 첫 화면의 "이번 업데이트"에서 다시 볼 수 있습니다.',
     sec:V1160SEC};
@@ -10174,7 +10176,7 @@ const V1120SEC=[['🆕 카드',[
         <div class="chips">${b.deck.map(id=>`<span class="chip">${D.cards[id].n}</span>`).join('')}</div></div>
       ${b.teamPick?`<div class="panel stack" style="gap:8px"><span class="eyebrow">부화장 팀 · 하나를 고른다</span><p class="small dim">어느 팀의 개체로 길러졌는지에 따라 몸이 다르다. 고르지 않은 두 팀의 추격자가 나중에 쫓아온다.</p>${Object.entries(CFG.rb.teamBonus).map(([t,B])=>`<button class="btn${UI.team===t?' primary':''}" data-a="rbteam" data-i="${t}"><b>${esc(t)}</b><span class="mono small" style="color:var(--gold)">${Object.entries(B).map(([k,v])=>`${{spd:'속도',maxHp:'최대 HP',eva:'회피'}[k]} +${v}`).join(' · ')}</span></button>`).join('')}</div>`:''}
       ${b.relicPick?`<div class="panel stack" style="gap:8px"><span class="eyebrow">유물 적성 · 하나를 고른다</span><p class="small dim">적성은 가지고 있으나 온전히 다루기 어렵다.</p>${Object.entries(D.relics).map(([k,r])=>`<button class="btn${UI.relic===k?' primary':''}" data-a="relic" data-i="${k}"><b>${esc(r.n)}</b><span class="mono small" style="color:var(--gold)">${esc(r.e)}</span></button>`).join('')}</div>`:''}
-      ${vJobRoll()}${vJobPick()}${vOriginPick()}${vBloodPick()}${testPresetPanel()}
+      ${vJobRoll()}${vJobPick()}${vOriginPick()}${vMemPick()}${vBloodPick()}${testPresetPanel()}
       ${b.fateChoices&&!b.fated?`<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow" style="color:var(--gold)">운명이 찾아왔다 · 하나를 고르거나 거절한다</span><span class="small">아무것도 쥐지 않고 태어났지만, 이름 없는 존재에게도 길이 두 갈래로 놓였다.</span>${b.fateChoices.map(r_=>{const h=D.hiddenOrigins.find(x=>x.roll===r_);return `<button class="btn" data-a="fate" data-i="${r_}"><b>${esc(h.n)}</b><span class="small">${esc(h.t)}</span><span class="mono small" style="color:var(--gold)">${esc(h.e)}</span></button>`}).join('')}<button class="btn" data-a="nofate"><b>운명을 거절한다</b><span class="small">아무것도 쥐지 않은 채 그대로 시작한다. 이름 없는 삶, 솔로 엔딩을 노리는 길이다.</span></button></div>`:''}
       <div class="stack"><button class="btn primary" data-a="live" ${(b.relicPick&&!UI.relic)||(b.teamPick&&!UI.team)||(b.fateChoices&&!b.fated)?'disabled':''}>${b.fateChoices&&!b.fated?'운명을 먼저 고른다':b.relicPick&&!UI.relic?'유물을 먼저 고른다':b.teamPick&&!UI.team?'팀을 먼저 고른다':'이 삶을 산다'}</button>
       ${sisBtns()}${fingerBtns()}${b.blank||UI.job?'':'<button class="btn quiet" data-a="blank">어떤 출생 보정도 없이 시작한다</button>'}<button class="btn quiet" data-a="title"><b>첫 화면으로</b><span class="dim small">출생 굴림을 접고 처음으로 돌아간다</span></button><button class="btn quiet" data-a="cfg"><b>설정</b><span class="dim small">언어 · 화면 · 소리 · 전투 연출</span></button></div>`;
@@ -10216,6 +10218,20 @@ const V1120SEC=[['🆕 카드',[
       <p class="small dim">피로 벼린 무기를 고르면 굴림으로 받은 무기를 대신한다.</p>
       <button class="btn${!cur?' primary':''}" data-a="bloodw" data-i="">굴림으로 받은 무기를 쓴다</button>
       ${(CFG.bloodWeapons||[]).map(w=>`<button class="btn${cur===w.key?' primary':''}" data-a="bloodw" data-i="${w.key}"><b>${esc(w.n)}</b><span class="small">${esc(w.lore)}</span><span class="mono small" style="color:var(--gold)">${esc(w.e)}</span></button>`).join('')}</div>`;
+  }
+  /* 기억된 출생: 하드 모드로 제 2막을 끝낸 숨은 출생만 보이고, 고르면 출생 굴림이 그 번호로 고정된다 */
+  const memRolls=()=>{const h=loadRec().hardO;return Array.isArray(h)?h:[]};
+  function vMemPick(){
+    if(UI.daily||!UI.memO||!memRolls().includes(UI.memO))return '';const o=(D.hiddenOrigins||[]).find(x=>x.roll===UI.memO);if(!o)return '';
+    return `<div class="panel stack" style="gap:8px;border-color:var(--gold)"><span class="eyebrow">기억된 출생</span>
+      <p class="small"><b>${esc(o.n)}</b> · 출생 주사위 ${o.roll}로 고정했다. 다시 태어나면 출생 말고 나머지만 새로 굴린다.</p>
+      <button class="btn" data-a="memo" data-i="">굴림에 맡긴다</button></div>`;
+  }
+  /* 첫 화면: 「기억된 출생으로 시작」을 누르면 하드 모드로 제 2막까지 끝낸 숨은 출생 목록이 펼쳐진다 */
+  function vMemStart(){
+    if(expired()||(typeof window!=='undefined'&&window.CITY_HIDDENTRY))return '';const got=memRolls(),L=(D.hiddenOrigins||[]).filter(o=>o.roll&&got.includes(o.roll)).sort((a,b)=>a.roll-b.roll);if(!L.length)return '';
+    return `<button class="btn" data-a="memopen" style="border-color:var(--gold)"><b>기억된 출생으로 시작</b><span class="dim small">하드 모드로 제 2막까지 끝낸 숨은 출생 ${L.length}개 중에서 고른다</span></button>
+      ${UI.memOpen?`<div class="panel stack" style="gap:6px;border-color:var(--gold)">${L.map(o=>`<button class="btn" data-a="memstart" data-i="${o.roll}"><b>${esc(o.n)}</b><span class="small dim">출생 주사위 ${o.roll}</span></button>`).join('')}</div>`:''}`;
   }
   function vOriginPick(){
     const L=openOrigins();if(!L.length||UI.daily)return '';
@@ -10929,6 +10945,7 @@ const V1120SEC=[['🆕 카드',[
       <div class="mono small dim" style="text-align:center">도시의 한 해 · cityyear-fanmade.github.io/city-year · Project Moon 팬메이드</div></div>
       ${vDailyCmp()}
       ${UI.symNew?`<div class="panel stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">심볼 획득</span><p class="small">${esc(UI.symNew)} 심볼을 얻었다. 꾸미기에서 이름 앞에 달 수 있다.</p></div>`:''}
+      ${UI.memNew?`<div class="panel stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">기억된 출생</span><p class="small">${esc(UI.memNew)} 출생을 하드 모드로 제 2막까지 끝냈다. 이제 출생 화면의 '기억된 출생'에서 주사위 대신 직접 고를 수 있다.</p></div>`:''}
       ${UI.newOrigin?`<div class="panel stack" style="gap:6px;border-color:var(--gold)"><span class="eyebrow">출생 해금</span><p class="small">${esc(UI.newOrigin)} 출생을 이제 골라서 시작할 수 있다. 출생 화면의 '해금된 출생'에서 고른다.</p></div>`:''}
       ${(()=>{const L=shTitles(c);if(L.length<1)return '';const cur=shTitle(c);return `<div class="row between" style="gap:8px;align-items:center"><span class="small dim">공유에 쓸 칭호</span><select id="shTitle" style="flex:1;max-width:60%;font:inherit;font-size:13px">${L.map(t=>`<option value="${esc(t)}"${cur===t?' selected':''}>『${esc(t)}』</option>`).join('')}<option value=""${cur===''?' selected':''}>칭호 없음</option></select></div>`})()}
       <div class="row" style="gap:8px"><button class="btn quiet" style="flex:1" data-a="share">기록 공유</button></div>
@@ -11481,16 +11498,18 @@ const V1120SEC=[['🆕 카드',[
     nextYear();
   }
   /* 엔딩 기록: 죽으면 저장을 지운다 (완주는 무한런을 위해 남긴다) */
+  /* 제 2막 끝까지 간 판(무한 모드 전 마지막 등급까지 마친 엔딩 · 무한 모드에서 끝낸 판): 해금 출생과 기억된 출생이 같은 기준을 쓴다 */
+  const act2Cleared=()=>!!(UI.endWin&&(UI.trueEnd||UI.crowEnd||UI.outEnd||UI.oldEnd||UI.outerEnd||UI.overflowEnd||G.infinite||((UI.rbEnd||UI.hwEnd)&&G.endless)));
   function recordEnd(){
     syncTitles();
     checkInnateUnlock();
     /* 해금 출생(D.unlockOrigins): 무한 모드 전 2막 끝까지 간 판이 cond의 출생(origin 이름) 또는 아이템(item id)을 만족하면 열린다. 굴림 번호 히든 출생과는 별개 */
-    {const cc=G.ch,cleared=UI.endWin&&(UI.trueEnd||UI.crowEnd||UI.outEnd||UI.oldEnd||UI.outerEnd||UI.overflowEnd||G.infinite||((UI.rbEnd||UI.hwEnd)&&G.endless)),u0=loadUnlocks();
+    {const cc=G.ch,cleared=act2Cleared(),u0=loadUnlocks();
       for(const o of D.unlockOrigins||[]){const k='origin:'+o.key,cd=o.cond||{};if(u0.includes(k)||(!cleared&&!(cd.beat&&!cd.origin)))continue;
         const has=cd.item?[...Object.values(cc.gear||{}),...(cc.stash||[])].some(x=>x&&x.id===cd.item):false;
         if((cd.beat&&!cd.origin&&(cc.beaten||[]).includes(cd.beat))||(cd.origin&&cc.o&&cc.o.n===cd.origin&&(!cd.beat||(cc.beaten||[]).includes(cd.beat)))||(cd.aff&&((cc.aff&&cc.aff.name===cd.aff)||(cc.affLog||[]).includes(cd.aff)))||has||(cd.relic&&(cc.relics||[]).includes(cd.relic))){addUnlock(k);UI.newOrigin=(UI.newOrigin&&UI.newOriginRun===G?UI.newOrigin+' · ':'')+o.n;UI.newOriginRun=G}}}
     /* 심볼: 보통 이상으로 이야기(2막)를 끝낸 판의 마지막 소속 심볼을 얻는다(쉬움은 인정하지 않는다) */
-    UI.symNew=null;
+    UI.symNew=null;UI.memNew=null;
     {const cc=G.ch,cl=UI.endWin&&(UI.trueEnd||UI.crowEnd||UI.outEnd||UI.oldEnd||UI.outerEnd||UI.overflowEnd||G.infinite||((UI.rbEnd||UI.hwEnd)&&G.endless));
       if(cl&&!cc.easy){const got=[];for(const id of symOfChar(cc)){const x=SYMS.find(q=>q.id===id);if(x&&!((loadRec().symbols)||[]).includes(id)){grantSymbol(id);got.push(x.n)}}
         if(got.length)UI.symNew=got.join(' · ')}}
@@ -11501,7 +11520,7 @@ const V1120SEC=[['🆕 카드',[
     if(c.beta&&c.ghostKey&&Array.isArray(r.ghosts)){const g=r.ghosts.find(x=>x&&x.key===c.ghostKey);if(g){g.betaN=c.betaN||0;g.letgo=!!(dt&&dt.cause==='letgo');g.atk=c.stats.atk;g.hp=c.stats.maxHp}}
     /* 이 판에서 쓰러뜨린 옛 캐릭터 불순물: 다음에 나올 때 그만큼 강해진다 */
     if(c.ghostBeats&&Array.isArray(r.ghosts)){for(const g of r.ghosts){const k_=g&&(g.key||g.name);if(k_&&c.ghostBeats[k_])g.beat=(g.beat||0)+c.ghostBeats[k_]}c.ghostBeats={}}
-    if(!r.endings.includes(k))r.endings.push(k);if(fe==='wed'&&!r.endings.includes('wed'))r.endings.push('wed');r.runs++;if(w&&c.hard)r.hardClear=(r.hardClear||0)+1;if(w&&c.hard&&c.sisDone&&!c.infinite)r.sisHardClear=(r.sisHardClear||0)+1;if(w&&c.easy)r.easyClear=(r.easyClear||0)+1;
+    if(!r.endings.includes(k))r.endings.push(k);if(fe==='wed'&&!r.endings.includes('wed'))r.endings.push('wed');r.runs++;if(w&&c.hard)r.hardClear=(r.hardClear||0)+1;if(w&&c.hard&&c.o&&act2Cleared()){const ho=(D.hiddenOrigins||[]).find(x=>x.n===c.o.n);if(ho&&ho.roll){r.hardO=Array.isArray(r.hardO)?r.hardO:[];if(!r.hardO.includes(ho.roll)){r.hardO.push(ho.roll);UI.memNew=ho.n}}}   /* 기억된 출생: 하드로 제 2막을 끝낸 숨은 출생은 출생 화면에서 직접 고를 수 있다 */if(w&&c.hard&&c.sisDone&&!c.infinite)r.sisHardClear=(r.sisHardClear||0)+1;if(w&&c.easy)r.easyClear=(r.easyClear||0)+1;
     const S=r.st=r.st||{n:0,sum:0,min:null,max:0,ends:{},aff:{},ori:{},inn:{}},bump=(m,n)=>{if(n)m[n]=(m[n]||0)+1};
     S.n++;S.sum+=lived;S.min=S.min==null?lived:Math.min(S.min,lived);S.max=Math.max(S.max,lived);if(!UI.overflowEnd)bump(S.ends,k);bump(S.aff,affName(c)||(c.licensed?T.licensed:''));bump(S.ori,c.o&&c.o.n);
     [c.innate,c.innate2].filter(Boolean).forEach(i=>bump(S.inn,D.innate[i]&&D.innate[i].n));
@@ -11720,7 +11739,7 @@ const V1120SEC=[['🆕 카드',[
     xfile(){const t=UI.xcode;if(!t)return;try{const b=new Blob([t],{type:'text/plain'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='도시의한해_세이브.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){}},
     ximport(){const a=$('xin');xApply((a&&a.value.trim())||UI.xask||'')},
     diff(i){if(['easy','normal','hard'].includes(i)){store.set(DIFFK,i);render()}},
-    start(){if(UI.screen==='title'&&loadSave()&&UI.confirmNew!=='start'){UI.confirmNew='start';render();return}if(UI.screen==='end'&&endCanResume()&&UI.confirmNew!=='start'){UI.confirmNew='start';render();return}store.del(SAVE);UI.confirmNew=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.daily=null;if(expired()){UI.screen='title';render();return}born(newSeed(),BC&&BC.name);UI.endText=null;UI.screen='birth';render()},
+    start(){if(UI.screen==='title'&&loadSave()&&UI.confirmNew!=='start'){UI.confirmNew='start';render();return}if(UI.screen==='end'&&endCanResume()&&UI.confirmNew!=='start'){UI.confirmNew='start';render();return}store.del(SAVE);UI.confirmNew=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.daily=null;UI.memO=null;UI.memOpen=false;if(expired()){UI.screen='title';render();return}born(newSeed(),BC&&BC.name);UI.endText=null;UI.screen='birth';render()},
     cont(){const o=loadSave();if(!o)return;G=o.G;E.ensurePacks(G.ch);C=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.endText=null;UI.confirmNew=null;
       if(o.st)showYear(o.st,o.stock,o.shopDone);else if(o.after){UI.pending=o.pending||null;flow()}else nextYear()},
     async chimg(v,sum){
@@ -11763,9 +11782,12 @@ const V1120SEC=[['🆕 카드',[
     relic(k){UI.relic=k;render()},
     rbteam(t){UI.team=t;render()},
     bloodw(k){UI.bloodW=k||null;render()},
-    origin(k){UI.origin=k||null;if(UI.origin){UI.job=null;UI.jobAuto=false}UI.relic=null;born(BC.seed,BC.name);render();if(isMobile())window.scrollTo(0,0)},
+    memopen(){UI.memOpen=!UI.memOpen;render()},
+    memstart(i){const v=+i;if(!memRolls().includes(v))return;if(UI.screen==='title'&&loadSave()&&UI.confirmNew!=='mem'+v){UI.confirmNew='mem'+v;render();return}store.del(SAVE);UI.confirmNew=null;UI.shareText=UI.shareMsg=UI.imgUrl=null;UI.daily=null;UI.memOpen=false;if(expired()){UI.screen='title';render();return}UI.memO=v;UI.origin=null;UI.job=null;UI.jobAuto=false;UI.relic=null;born(newSeed(),BC&&BC.name);UI.endText=null;UI.screen='birth';render();if(isMobile())window.scrollTo(0,0)},
+    memo(i){const v=+i||null;UI.memO=v&&memRolls().includes(v)?v:null;if(UI.memO){UI.origin=null;UI.job=null;UI.jobAuto=false}UI.relic=null;born(BC.seed,BC.name);render();if(isMobile())window.scrollTo(0,0)},
+    origin(k){UI.origin=k||null;if(UI.origin){UI.job=null;UI.jobAuto=false;UI.memO=null}UI.relic=null;born(BC.seed,BC.name);render();if(isMobile())window.scrollTo(0,0)},
     tpreset(k){UI.testPreset=k||null;render()},
-    job(k){if(k)UI.origin=null;UI.job=k||null;UI.jobAuto=false;UI.relic=null;born(BC.seed,BC.name);render();if(isMobile())window.scrollTo(0,0)},
+    job(k){if(k){UI.origin=null;UI.memO=null}UI.job=k||null;UI.jobAuto=false;UI.relic=null;born(BC.seed,BC.name);render();if(isMobile())window.scrollTo(0,0)},
     jobroll(k){if(k){UI.jobBase=BC.o.n;UI.job=k;UI.jobAuto=true}else{UI.job=null;UI.jobAuto=false}UI.relic=null;born(BC.seed,BC.name);render()},
     live(){if(BC&&BC.fateChoices&&!BC.fated)return;if(BC&&BC.o&&BC.o.race==='hyeolgwi'&&UI.bloodW&&!UI.job)E.bloodWeapon(BC,UI.bloodW);if(BC&&BC.starPick){const n=(($('starname')||{}).value||'').trim(),err=E.nameErr(n);if(err){UI.starErr=err;UI.starName=n;render();return}E.setStar(BC,n);UI.starErr='';UI.starName=''}{const dk=dailyKeyOf(BC.seed);if(dk)BC.daily=dk}if(BC.innate)recAdd('innate',BC.innate);if(BC.innate2)recAdd('innate',BC.innate2);if(BC.relicPick){if(!UI.relic)return;E.giveRelic(BC,UI.relic);UI.relic=null}if(BC.teamPick){if(!UI.team)return;E.setRbTeam(BC,UI.team);UI.team=null}if(isHard())BC.hard=true;else delete BC.hard;if(isEasy())BC.easy=true;else delete BC.easy;if(DICE!=='fixed')E.relux(newSeed());G=E.newGame(BC);   /* 매번 다르게: 길(사건 순서)은 시드대로, 주사위 줄기만 새로 */if(UNLOCKTEST&&UI.testPreset)E.testPreset(G,UI.testPreset);if(SISTEST&&UI.sisSkip)E.testPreset(G,'sis4');nextYear()},
     flow(){flow()},
@@ -11925,7 +11947,7 @@ const V1120SEC=[['🆕 카드',[
   function newSeed(){try{return crypto.getRandomValues(new Uint32Array(1))[0]%1000000000}catch(e){return Math.floor(Math.random()*1e9)}}
   /* 오늘의 시드와 같은 시드(지나간 날의 시드를 번호로 입력한 경우 포함)면 그날의 출신·타고난 것 지정을 그대로 쓴다 */
   const dailyKeyOf=seed=>UI.daily&&seed===dailySeed(UI.daily)?UI.daily:(Object.keys(CFG.dailyPlan||{}).find(k=>dailySeed(k)===seed)||null);
-  function born(seed,name,daily){UI.team=null;const dk=daily?UI.daily:dailyKeyOf(seed),dly=!!dk;E.reseed(seed);const pl=dly&&CFG.dailyPlan[dk];{const uo=!dly&&UI.origin&&loadUnlocks().includes('origin:'+UI.origin)?UI.origin:null;BC=E.newChar(!UI.forceO&&!dly&&UI.job&&loadUnlocks().includes(UI.job)?UI.job:null,UI.forceO||uo||(dly?(pl&&pl.origin)||CFG.dailyOrigin:null))}UI.newOrigin=null;if(pl&&pl.place==='N'&&BC.r)BC.r.n=3;if(pl&&((pl.innate&&D.innate[pl.innate])||(pl.innate2&&D.innate[pl.innate2]))){const a_=pl.innate&&D.innate[pl.innate]?pl.innate:BC.innate,b_=pl.innate2&&pl.innate2!==a_&&D.innate[pl.innate2]?pl.innate2:(BC.innate2!==a_?BC.innate2:null);E.setInnates(BC,a_,b_)}BC.seed=seed;BC.name=name||'';BC.fresh=true;if(SISSHARE)sisForce()}
+  function born(seed,name,daily){UI.team=null;const dk=daily?UI.daily:dailyKeyOf(seed),dly=!!dk;E.reseed(seed);const pl=dly&&CFG.dailyPlan[dk];{const uo=!dly&&UI.origin&&loadUnlocks().includes('origin:'+UI.origin)?UI.origin:null;const mo=!dly&&!uo&&UI.memO&&memRolls().includes(UI.memO)?UI.memO:null;BC=E.newChar(!UI.forceO&&!mo&&!dly&&UI.job&&loadUnlocks().includes(UI.job)?UI.job:null,UI.forceO||uo||mo||(dly?(pl&&pl.origin)||CFG.dailyOrigin:null))}UI.newOrigin=null;if(pl&&pl.place==='N'&&BC.r)BC.r.n=3;if(pl&&((pl.innate&&D.innate[pl.innate])||(pl.innate2&&D.innate[pl.innate2]))){const a_=pl.innate&&D.innate[pl.innate]?pl.innate:BC.innate,b_=pl.innate2&&pl.innate2!==a_&&D.innate[pl.innate2]?pl.innate2:(BC.innate2!==a_?BC.innate2:null);E.setInnates(BC,a_,b_)}BC.seed=seed;BC.name=name||'';BC.fresh=true;if(SISSHARE)sisForce()}
   /* 화면 폭이 휴대폰/PC 경계를 넘으면 전투 화면을 다시 그린다 (재생 중에는 그대로) */
   window.addEventListener('resize',()=>{if(UI.screen==='combat'&&!PLAYING&&UI.wasMobile!==isMobile())render()});
   app.addEventListener('toggle',e=>{const t=e.target;if(!t.classList)return;
