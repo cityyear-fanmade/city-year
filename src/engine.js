@@ -4934,7 +4934,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       const acA=A.wx&&A.wx.accel?(A.accel||0)*A.wx.accel.hit:0,acB=B.wx&&B.wx.accel?(B.accel||0)*B.wx.accel.eva:0;
       const trH=(A.trait==='bloodscent'&&B.bleed>0?15:0)+((A.trait==='enrage'||A.trait==='bride')&&A.hp<=A.maxHp/2?15:0)+(A.trait==='famine'&&A.p2?10:0),trE=B.trait==='coward'&&B.hp<=B.maxHp/2?20:0;
       const exH=(c.execHit&&(B.disp||0)>0?c.execHit:0)+trH;if(exH)pnote+=` 처분 표식 명중+${exH}`;
-      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(LVAM.has(cardId.get(c))&&A.laevA?[0,3,5,8][A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0]:0)+(rk?rk.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
+      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(LVAM.has(cardId.get(c))&&A.laevA?CFG.laevO.A.cardHit[A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0]:0)+(rk?rk.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
       if(A.sm&&A.sm.rings)am+=A.sm.rings*CFG.shinmang.ringHit;
       if(A.cb&&A.cb.k==='hit'&&A.hp>=A.maxHp*CFG.colorBuff.hpMin)am+=A.cb.v;
       if(B.cb&&B.cb.k==='eva'&&B.hp>=B.maxHp*CFG.colorBuff.hpMin)dm+=B.cb.v;
@@ -4999,7 +4999,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       let dmg=rolls.reduce((a,b)=>a+b,0)+(A.rv&&A.rv.t>=2&&B.hp<=B.maxHp*CFG.raven.low?rolls.length:0)+c.b+(gr?gr.b:0)+(rk?rk.b:0)+(A.prescPlus||0)+(A.yeji&&BONA.has(c)?CFG.odin.yeji:0)+(A.bonB&&BONA.has(c)?A.bonB:0)+(c.markB&&B.disp?c.markB*B.disp:0)+(A.vtUse||0)+(A.vtBonus||0);
       if(CFG.atkRule.on){const x=Math.floor(Math.max(0,A.atk)/CFG.atkRule.dmgPer);if(x>0){dmg+=x;note+=` 공격 ${A.atk} · 피해+${x}`}}
       /* 흑수 카드: 속도 · 파열 · 호흡 · 보호막 · 화상에 따른 피해 보정 (주사위당 +n은 주사위 수만큼 더한다) */
-      if(c.hz){const nr=rolls.length||1;
+      if(c.hz||c.spdFinal||c.shieldDmg||(A.laevA&&LVAM.has(cardId.get(c)))){const nr=rolls.length||1;   /* 흑수 카드 말고도 이 보정을 쓰는 카드(레바테인 길 A 전용 카드 · 르누아르 「검은 재단사의 최종 작품」 · 르카키 「런웨이 질주」 「시즌 마감」)가 있다: 전에는 흑수 카드만 들어와 설명의 효과가 적용되지 않았다 (2026-12-18) */
         if(c.spdRupt&&A.spd>B.spd)dmg=Math.floor(dmg*(1+Math.min(0.5,(A.spd-B.spd)*(B.rupture||0)/100)));
         if(c.ruptB)dmg+=Math.min(2,Math.floor((B.rupture||0)/c.ruptB))*nr;
         if(c.breathRupt)dmg+=Math.min(c.breathRupt[1],Math.floor(((A.breath||0)+(B.rupture||0))/c.breathRupt[0]))*nr;
@@ -5007,7 +5007,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         if(c.spdFinal&&A.spd>B.spd)dmg+=c.spdFinal*nr;
         if(c.lowHpB&&A.hp<A.maxHp*0.5)dmg+=c.lowHpB*nr;
         if(c.burnDmg)dmg=Math.floor(dmg*(1+Math.min(0.3,(B.burn||0)*c.burnDmg/100)));
-        if(LVAM.has(cardId.get(c))&&A.laevA){const si_=A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0,m_=[1,1.25,1.5,2][si_];if(m_>1){dmg=Math.floor(dmg*m_);L('kw',`  ${A.name} · 봉인된 레바테인 ${['봉인','1단계','2단계','완전 해방'][si_]} · 피해 ×${m_}`)}}
+        if(LVAM.has(cardId.get(c))&&A.laevA){const si_=A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0,m_=CFG.laevO.A.cardMul[si_];if(m_>1){dmg=Math.floor(dmg*m_);L('kw',`  ${A.name} · 봉인된 레바테인 ${['봉인','1단계','2단계','완전 해방'][si_]} · 피해 ×${m_}`)}}
         if(c.ruptBreath&&(B.rupture||0)>=5){A.breath=Math.min(bcap(A),(A.breath||0)+c.ruptBreath);L('kw',`  ${A.name} · ${c.n} · 파열 5 이상 · 호흡 +${c.ruptBreath}`)}}
       /* 인연과 함께 싸우는 보스: 배우자가 같은 공격을 같이 굴린다. 피해 주사위 합 = (본인 + 배우자)의 ¾씩 */
       let spR=null;
