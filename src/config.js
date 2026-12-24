@@ -253,6 +253,8 @@ export const CFG = {
     q: {name: 'Q사 날개', res: '부적', verb: '태운다', max: 9, step: 3, curse: [{nm: '파열', k: 'rupture', kn: '파열', n: 3}, {nm: '속박', k: 'chain', kn: '사슬', n: 4}, {nm: '파열', k: 'rupture', kn: '파열', n: 5}], brief: '부적 · 파열: 적중하면 부적이 붙고 3장마다 파열 → 속박 → 파열 · 주살 카드는 부적을 태우거나 쌓인 파열을 한꺼번에 터뜨린다'},
   },
   /* P사 날개 (2026-12-14): 전투 자원 없음. 직급 fi>=need(과장)부터 16구 뒷골목 라만차랜드 조사 줄기(pRoute)가 열린다. 끝나면 기술 개발 보상 */
+  /* Q사 날개 전용 이야기 「글리프」 (2026-12-24): 입사 start해 뒤부터 gap해마다 1~4단계. stroke = 2단계 성공 시 Q사 카드 강화, 4단계 보상(wpn 적중마다 파열 · body 시작 보호막 · rev 상대에게 시작 부적) */
+  qCorp: {name: 'Q사 날개', start: 2, gap: 2, stroke: {b: 1, hit: 5}, wpnRupt: 1, bodyHp: 8, bodyShield: 6, revGlyph: 2, revHp: -5, returnMoney: 150, returnTrust: 3, fightMoney: 80},
   pCorp: {name: 'P사 날개', need: 2, gap: 2 /* 단계 사이 해 */, hire: [{k: 'office', cost: 1500, crew: 3}, {k: 'free', cost: 500, crew: 1}, {k: 'solo', cost: 0, crew: 0}], crewCheck: 4 /* 고용한 해결사 1명당 구역 판정 +4 */, lose: 35 /* 구역 전투 뒤 해결사를 잃을 확률(%) */, devGap: 2, brief: '과장이 되면 16구 뒷골목에 나타난 공간의 조사를 맡는다 · 끝나면 P사의 공간 기술을 받는다'},
   nWing: {name: 'N사 날개', atk: 2, eva: 2, spd: 2, augDmg: 3, fate: 10, eastNail: 3 /* 동부 출신은 운명과 함께 못도 적중마다 이만큼 건다(전에는 0) */, eastTitle: '금기사냥꾼', tbRank: 3 /* 금기사냥꾼은 해결사 3급으로 시작한다 */, tbBody: {maxHp: 30, atk: 3, spd: 1} /* N사 육체 시술(의체 아님)로 강화된 몸 */, brand: 1 /* 낙인: 금기 사냥팀에 들어가면 못 적중이 이만큼 더 강해진다 */},
   /* N사 날개 · 못(상대에게 쌓임, 최대 cap): 적중마다 hit(의체 적은 augHit). 3·4코스트 망치 카드가 못을 모두 흐트러짐으로 바꾼다 (nailBurst.mul배).

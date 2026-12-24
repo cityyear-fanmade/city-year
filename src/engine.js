@@ -1934,6 +1934,17 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(R.st==='area'){chips.push(Z.areas[R.a||0].done);pCrewLoss(ch,chips);R.a=(R.a||0)+1;if(R.a>=3)R.st='keep'}
     else if(R.st==='keep'){chips.push(Z.keep.done);R.core='full';R.st='dev';R.next=(ch.year||0)+P.devGap}}
   function pCrewLoss(ch,chips){const R=ch.pR;if(R.crew>0&&d(100)<=CFG.pCorp.lose){R.crew--;chips.push(D.pRoute.lose.replace('{n}',R.crew))}}
+  /* Q사 날개 전용 이야기 「글리프」 (2026-12-24): ch.qR = {step(다음 단계 1~4, 5=끝), next, trust, secret, wait} */
+  const qOn=ch=>!!(CFG.qCorp&&ch.aff&&ch.aff.name===CFG.qCorp.name&&!ch.job&&!ch.distForm);
+  function qRouteEvent(G){
+    const ch=G.ch,Q=CFG.qCorp,Z=D.qRoute,y=G.year;if(!Z||!qOn(ch))return null;
+    if(!ch.qR){ch.qR={step:1,next:y+Q.start,trust:0,secret:0};return null}
+    const R=ch.qR;if(R.step>4||y<R.next)return null;
+    const S=Z['s'+R.step],x=S.x+(R.step===2&&R.secret&&S.xs?' '+S.xs:'')+(R.step===3&&ch.flags&&ch.flags.hcorp&&S.xh?' '+S.xh:'');
+    if(R.step===4)return {t:S.t,x,c:S.c.filter(o=>!o.secret||R.secret).map(o=>({l:o.l,h:o.h,ok:{t:o.t,fx:{qRoute:'end',qEnd:o.k}}}))};
+    const step=fx=>Object.assign({qRoute:fx.qRoute||'next'},fx);
+    return {t:S.t,x,c:S.c.map(o=>{const r={l:o.l,h:o.h,ok:{t:o.ok.t,fx:step(o.ok.fx||{})}};if(o.check){r.check=Object.assign({},o.check);r.fail={t:o.fail.t,fx:step(o.fail.fx||{})}}return r})};
+  }
   function lakeCrewEvent(G){
     const ch=G.ch,Lk=D.lake;if(!Lk||!Lk.crew||!lakeOn(ch)||ch.distForm)return null;const L=ch.lake=ch.lake||{};if(!L.captain)return null;
     const crew=L.crew=L.crew||[];if(crew.length>=CFG.lake.crewMax||G.year<(L.crewAt||0))return null;
@@ -3862,7 +3873,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     {const hv=hwYear(G);if(hv)return {type:'event',ev:hv}}
     /* H사 홍원 가문 안에서 사는 동안은 도시의 일반 사건 대신 홍원의 한 해 사건이 온다 */
     if(ch.hw&&!ch.hw.out&&!ch.hw.done&&D.hwYearly&&D.hwYearly.length){const used=ch.hw.yUsed=ch.hw.yUsed||[];const rt=ch.hw.beast?'beast':'cand',pool=D.hwYearly.map((_,i)=>i).filter(i=>!D.hwYearly[i].only||D.hwYearly[i].only===rt);let left=pool.filter(i=>!used.includes(i));if(!left.length){ch.hw.yUsed=[];left=pool}const i=one(left);ch.hw.yUsed.push(i);return {type:'event',ev:D.hwYearly[i]}}
-    {const pr=pRouteEvent(G);if(pr)return {type:'event',ev:pr}}   // P사 조사 줄기는 날개 특이점 사건보다 먼저 (구역 사이는 CFG.pCorp.gap해)
+    {const pr=pRouteEvent(G);if(pr)return {type:'event',ev:pr}}
+    {const qr=qRouteEvent(G);if(qr)return {type:'event',ev:qr}}   // Q사 「글리프」 줄기도 날개 특이점 사건보다 먼저   // P사 조사 줄기는 날개 특이점 사건보다 먼저 (구역 사이는 CFG.pCorp.gap해)
     if(D.corp){const ce=corpEvent(G);if(ce)return {type:'event',ev:ce}}
     {const sb=distStableEvent(G);if(sb)return {type:'event',ev:sb}}
     {const gv=bmGlitchEvent(G);if(gv)return {type:'event',ev:gv}}
@@ -4096,6 +4108,17 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       else if(R&&k==='shard'){R.core='shard';R.st='dev';R.next=y+P.devGap;chips.push('핵 조각을 기록 보관부에 넘겼다')}
       else if(R&&k==='leave'){R.st='done';chips.push('라만차랜드 조사 보고서를 냈다')}
       else if(R&&k==='dev'){R.st='done';const T_=D.pRoute.dev.title;ch.titles=ch.titles||[];if(!ch.titles.includes(T_)){ch.titles.push(T_);(ch.titleLog=ch.titleLog||[]).push(T_);chips.push('칭호 · '+T_)}}}
+    if(fx.qRoute&&ch.qR){const Q=CFG.qCorp,R=ch.qR,y=ch.year||0;
+      if(fx.qTrust)R.trust=(R.trust||0)+fx.qTrust;if(fx.qSecret)R.secret=1;
+      if(fx.qStroke&&!ch.qStroke){ch.qStroke=1;chips.push(`Q사 카드 강화 · 피해 +${Q.stroke.b} · 명중 +${Q.stroke.hit}`)}
+      if(fx.qRoute==='fight')R.wait=fx.combat;
+      if(fx.qRoute==='end'){R.step=5;const k=fx.qEnd,T_=D.qRoute.s4.titles;let t=T_[k];
+        if(k==='wpn'){ch.qGlyph='wpn';chips.push(`무기 글리프 · 적중마다 파열 +${Q.wpnRupt}`)}
+        else if(k==='body'){ch.qGlyph='body';ch.stats.maxHp+=Q.bodyHp;ch.hp+=Q.bodyHp;chips.push(`최대 HP +${Q.bodyHp} · 전투 시작 보호막 ${Q.bodyShield}`)}
+        else if(k==='rev'){ch.qGlyph='rev';ch.stats.maxHp+=Q.revHp;ch.hp=Math.max(1,Math.min(ch.hp,ch.stats.maxHp));chips.push(`뒤집힌 글리프 · 전투 시작 때 상대에게 부적 ${Q.revGlyph}장 · 최대 HP ${Q.revHp}`)}
+        else{const m=earn(ch,Q.returnMoney);ch.money=(ch.money||0)+m;chips.push('+'+money(m));if((R.trust||0)<Q.returnTrust)t=null}
+        if(t){ch.titles=ch.titles||[];if(!ch.titles.includes(t)){ch.titles.push(t);(ch.titleLog=ch.titleLog||[]).push(t);chips.push('칭호 · '+t)}}}
+      else{R.step++;R.next=y+Q.gap}}
     if(fx.bondGlimpse&&ch.bond){const b=ch.bond,Gc=BD.distGlimpse||{};if(fx.bondGlimpse==='after')b.dga=(b.dga||0)+1;else b.dgi=(b.dgi||0)+1;b.dgN=(ch.year||0)+(Gc.every||6)}
     if(fx.bondDist&&ch.bond){const b=ch.bond;if(fx.bondDist==='seen'){b.dist='seen';b.dgN=null}else{b.dist='done';if(fx.bondDist==='back'){b.back=1;b.next=Math.max(b.next||0,(ch.year||0)+1);chips.push(`${b.name||'인연'} · 인연이 다시 이어졌다`)}else{b.st='left';b.dgN=null;chips.push(`${b.name||'인연'} · 인연을 놓아 주었다`)}}}
     if(fx.bondPay){ch.money=Math.max(0,ch.money-fx.bondPay);chips.push('−'+money(fx.bondPay))}
@@ -4336,6 +4359,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       if(FK){const kl=ch.sis.kills=ch.sis.kills||{};if(!kl[C.id]){kl[C.id]=1;sisMat(ch,FK.mat,FK.n);ch.sis.pts+=FK.pts;chips.push(FK.t,`${D.sisyphus.mats[FK.mat].n} ${FK.n}`,`고객 점수 +${FK.pts}`);
         ch.titles=ch.titles||[];if(!ch.titles.includes(FK.title)){ch.titles.push(FK.title);(ch.titleLog=ch.titleLog||[]).push(FK.title);chips.push('칭호 · '+FK.title)}sisGradeUp(ch,chips)}}}
     if(ch.pR&&ch.pR.wait===C.id)pRouteWin(ch,C.id,chips);
+    if(ch.qR&&ch.qR.wait===C.id){ch.qR.wait=null;ch.qR.trust=(ch.qR.trust||0)+1;const m=earn(ch,CFG.qCorp.fightMoney);ch.money=(ch.money||0)+m;chips.push(D.qRoute.s3.win,'+'+money(m))}
     if(C.id==='sis_warden'&&ch.sis){ch.sis.brideKill=1}   /* 사냥에서 간수를 꺾으면 신부가 나타나 즉사시키고 1턴 되돌린다 */
     const sisTitle=t=>{ch.titles=ch.titles||[];if(!ch.titles.includes(t)){ch.titles.push(t);(ch.titleLog=ch.titleLog||[]).push(t);chips.push('칭호 · '+t)}};
     if(C.id==='sis_warden_final'&&ch.sis){ch.sis.wardenDone=1;chips.push(D.sisyphus.collapse.warden.win);sisTitle('간수를 꺾은 손님')}
@@ -4472,6 +4496,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     if(P.herm&&ch.hermWait&&D.cards[ch.hermWait])(P.grantWait=P.grantWait||[]).push(ch.hermWait);   // 지난 전투에서 받고 못 쓴 퓨리오소는 다음 전투 첫 라운드에 다시 들어온다
     if(ch.flags&&ch.flags.redMist&&ch.gear&&ch.gear.weapon&&ch.gear.weapon.id==='w_mimicry_p'){P.rmGauge=0;P.rmOpen=0}
     if(ch.flags&&ch.flags.redMist&&CFG.redMist.shieldPct)P.shield=Math.max(P.shield||0,Math.round(s.maxHp*CFG.redMist.shieldPct));   // 붉은 안개 책장: 전투 시작 때 보호막
+    if(ch.qStroke&&CFG.qCorp)P.qStroke=CFG.qCorp.stroke;if(ch.qGlyph==='wpn'&&CFG.qCorp)P.qWpn=CFG.qCorp.wpnRupt;if(ch.qGlyph==='body'&&CFG.qCorp)P.shield=Math.max(P.shield||0,CFG.qCorp.bodyShield);   // Q사 「글리프」 줄기 보상
     if(ch.infinite&&ch.pact){P.bleed=(P.bleed||0)+pactN(ch,'bleedst');const sh=Math.round(P.maxHp*pactV(ch,'shieldst'));if(sh>0)P.shield=Math.max(P.shield||0,sh)}
     P.ample=ch.ample||0;P.hitB=(s.hit||0)-(ch.hermPen?CFG.herm.pen.hit:0);if(ch.hermPen)P.eva=Math.max(0,P.eva-CFG.herm.pen.eva);P.auxExtra=(ch.gear&&ch.gear.aug&&ch.gear.aug.extraHit)||0;P.auxShield=(ch.gear&&ch.gear.aug&&ch.gear.aug.rShield)||0;P.auxFirst=(ch.gear&&ch.gear.aug&&ch.gear.aug.rFirst)||0;P.auxFoeSink=(ch.gear&&ch.gear.aug&&ch.gear.aug.foeSink)||0;{const kc=ch.gear&&ch.gear.aug&&ch.gear.aug.kwCap;P.kwCapUp=kc?{[kc[0]]:kc[1]}:null}P.auxKw=((ch.gear&&ch.gear.aug&&ch.gear.aug.kw)||[]).concat(ch.surg&&D.surgeries&&D.surgeries[ch.surg.kind]&&ch.surg.lv>=3&&D.surgeries[ch.surg.kind].lv[2].kw||[]);if(!P.auxKw.length)P.auxKw=null;P.surgThr=(ch.surg&&ch.surg.kind==='fun'&&ch.surg.lv>=3)?(D.surgeries.fun.lv[2].thr||2):0;P.riteGuard=(ch.gear&&ch.gear.aug&&ch.gear.aug.guard)||null;P.dsp=(ch.gear&&ch.gear.aug&&ch.gear.aug.dsp)||null;P.auxMat=(ch.gear&&ch.gear.aug&&ch.gear.aug.matHit)||0;P.auxDebuff=(ch.gear&&ch.gear.aug&&ch.gear.aug.debuff)||null;if(P.wx&&P.wx.forms)P.form='a';if(P.wx&&P.wx.dimShift)P.dimCharge=1;P.hwHeal=ch.hw?(CFG.hw.dan.heal[ch.hwDan||0]||0):0;
     const EZ=ch.easy?CFG.easy:null,S_=CFG.enemyScale,yy=Math.max(0,(ch.year||0)-S_.from),grow=e.hidden?0:yy*(EZ?EZ.grow:1);
@@ -4578,6 +4603,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const allyFirst=ch.flags&&ch.flags.bondFirst&&ch.bond&&ch.bond.st==='married'?{name:ch.bond.name,lv:spouseLevel(ch.bond,ch.year||0)}:null;
     const echo=ch.echoFoe===id;ch.echoFoe=null;if(echo)E.name+=' · 불순물';
     if(P.thumb)E.mannerPer=thumbPer(P);   // 예의를 지킬 것 1스택당 명중 감소는 처음부터 내 서열의 값으로 (화면 표시가 첫 서열 값으로 보이던 문제)
+    if(ch.qGlyph==='rev'&&CFG.qCorp)E.glyph=Math.min(NW.q?NW.q.step-1:2,CFG.qCorp.revGlyph);   // 뒤집힌 글리프: 상대가 부적을 단 채로 시작한다 (첫 저주 바로 전까지)
     const C={ch,P,E,id,echo,ally,allyFirst,penalty,duel:assocOf(ch)===CFG.duel.org?CFG.duel.dmg:0,round:0,log:[],cur:[],evs:[],logBefore:0,over:null,order:[],quiet:!!quiet,mindNote};
     C.crew=ch.lake&&ch.lake.crew?ch.lake.crew.map(m=>({role:m.role,n:m.n,die:m.die})):[];
     if(String(id).startsWith('pr_')&&ch.pR&&ch.pR.crew>0)for(let i=0;i<ch.pR.crew;i++)C.crew.push({role:'fixer',n:`고용 해결사 ${i+1}`,die:6});   // P사 조사: 고용한 해결사가 함께 싸운다
@@ -4941,7 +4967,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
       const acA=A.wx&&A.wx.accel?(A.accel||0)*A.wx.accel.hit:0,acB=B.wx&&B.wx.accel?(B.accel||0)*B.wx.accel.eva:0;
       const trH=(A.trait==='bloodscent'&&B.bleed>0?15:0)+((A.trait==='enrage'||A.trait==='bride')&&A.hp<=A.maxHp/2?15:0)+(A.trait==='famine'&&A.p2?10:0),trE=B.trait==='coward'&&B.hp<=B.maxHp/2?20:0;
       const exH=(c.execHit&&(B.disp||0)>0?c.execHit:0)+trH;if(exH)pnote+=` 처분 표식 명중+${exH}`;
-      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(LVAM.has(cardId.get(c))&&A.laevA?CFG.laevO.A.cardHit[A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0]:0)+(rk?rk.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
+      let am=(CFG.atkRule.on?Math.trunc(A.atk*CFG.atkRule.hitPer)+(A.hitB||0):A.atk)+(!A.isP&&C.ally?CFG.bond.allyHit:0)+(A.awl&&B.bleed>0?CFG.syn['밤의 송곳'].bleedHit:0)+c.hit+(LVAM.has(cardId.get(c))&&A.laevA?CFG.laevO.A.cardHit[A.laevF>=1?3:A.laevF>=0.5?2:A.laevF>=0.25?1:0]:0)+(rk?rk.hit:0)+(A.qStroke&&c.wr==='q'?A.qStroke.hit:0)+exH-Math.floor((A.manner||0)*(A.mannerPer||thumbPer(B)))-(A.obey||0)*CFG.hw.obey.hit+(gr?gr.hit:0)+fsb+Math.min(CFG.spdHit.max,Math.max(0,Math.floor((A.spd+(A.trend?Math.floor((A.inertia||0)/CFG.sis.inertia.spdPer):0)-B.spd)/CFG.spdHit.per)))*(A.trend&&(A.inertia||0)>=CFG.sis.inertia.rush?2:1)+A.passHit+acA+(A.wx&&A.wx.hitB||0)+(A.ring?CFG.ring.hit*A.work:0)+(sub?sub.atk:0)-3*(A.prescript||0)-Math.floor((B.middle?CFG.middle.sinkHit:1)*CFG.sink.hit*Math.floor((A.sink||0)/CFG.sink.per))-((staggerStage(A)||{}).hit||0)-(A.isP&&A.laev==='open'&&isBlue(A)?Math.round(CFG.laev.selfBlueHit*(A.laevF||1)):0),dm=B.eva+B.evaB-(B.evaPen||0)+(B.breath>=1&&B.breath<=CFG.breath.evaMax?CFG.breath.eva:0)+acB+trE-3*(B.shock||0)-2*((B.chain||0)+(B.web||0))+(B.maskOn?B.passive.eva:0)+(B.odin?odinEva(C.round,B):0);
       if(A.sm&&A.sm.rings)am+=A.sm.rings*CFG.shinmang.ringHit;
       if(A.cb&&A.cb.k==='hit'&&A.hp>=A.maxHp*CFG.colorBuff.hpMin)am+=A.cb.v;
       if(B.cb&&B.cb.k==='eva'&&B.hp>=B.maxHp*CFG.colorBuff.hpMin)dm+=B.cb.v;
@@ -5003,7 +5029,7 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
         const nv=Math.max(lo2,d(die));if(nv>rolls[mi]){note+=` 재굴림 ${rolls[mi]}→${nv}`;rolls[mi]=nv}
       }
       if(A.rv&&A.rv.t>=2&&B.hp<=B.maxHp*CFG.raven.low&&rolls.length){pnote+=` 까마귀의 눈 · 주사위 ${rolls.length}개 +1`}
-      let dmg=rolls.reduce((a,b)=>a+b,0)+(A.rv&&A.rv.t>=2&&B.hp<=B.maxHp*CFG.raven.low?rolls.length:0)+c.b+(gr?gr.b:0)+(rk?rk.b:0)+(A.prescPlus||0)+(A.yeji&&BONA.has(c)?CFG.odin.yeji:0)+(A.bonB&&BONA.has(c)?A.bonB:0)+(c.markB&&B.disp?c.markB*B.disp:0)+(A.vtUse||0)+(A.vtBonus||0);
+      let dmg=rolls.reduce((a,b)=>a+b,0)+(A.rv&&A.rv.t>=2&&B.hp<=B.maxHp*CFG.raven.low?rolls.length:0)+c.b+(gr?gr.b:0)+(rk?rk.b:0)+(A.qStroke&&c.wr==='q'?A.qStroke.b:0)+(A.prescPlus||0)+(A.yeji&&BONA.has(c)?CFG.odin.yeji:0)+(A.bonB&&BONA.has(c)?A.bonB:0)+(c.markB&&B.disp?c.markB*B.disp:0)+(A.vtUse||0)+(A.vtBonus||0);
       if(CFG.atkRule.on){const x=Math.floor(Math.max(0,A.atk)/CFG.atkRule.dmgPer);if(x>0){dmg+=x;note+=` 공격 ${A.atk} · 피해+${x}`}}
       /* 흑수 카드: 속도 · 파열 · 호흡 · 보호막 · 화상에 따른 피해 보정 (주사위당 +n은 주사위 수만큼 더한다) */
       if(c.hz||c.spdFinal||c.shieldDmg||(A.laevA&&LVAM.has(cardId.get(c)))){const nr=rolls.length||1;   /* 흑수 카드 말고도 이 보정을 쓰는 카드(레바테인 길 A 전용 카드 · 르누아르 「검은 재단사의 최종 작품」 · 르카키 「런웨이 질주」 「시즌 마감」)가 있다: 전에는 흑수 카드만 들어와 설명의 효과가 적용되지 않았다 (2026-12-18) */
@@ -5242,6 +5268,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
       if(B.isP&&B.scorp)B.sal=Math.max(0,B.sal-1);
       if(A.isP&&A.wing==='t'&&c.wTake&&B.hp>0){const n=Math.min(c.wTake,B.tremor||0);if(n>0){B.tremor-=n;A.wres=Math.min(NW.t.max,(A.wres||0)+n);L('kw',`  ${A.name} · 징수 · ${B.name}의 진동 ${n} → 징수한 시간 +${n} (지금 ${A.wres}/${NW.t.max})`)}}
       if(A.isP&&A.wing==='q'&&c.wMark&&B.hp>0)glyphAdd(C,B,c.wMark,L);
+      if(A.isP&&A.qWpn&&c.t==='atk'&&B.hp>0){B.rupture=Math.min(CFG.rupture.max,(B.rupture||0)+A.qWpn);L('kw',`  ${A.name} · 무기 글리프 · ${B.name}에게 파열 +${A.qWpn} (지금 ${B.rupture})`)}
       if(B.passive&&B.passive.id==='stance')B.sal=Math.max(0,B.sal-1);
       if(B.middle&&B.hp>0){B.revenge=Math.min(B.isP?CFG.middle.cap:5,(B.revenge||0)+1+(B.wx&&B.wx.revUp||0)+(B.odinMid&&B.odinMidRound!==C.round?(B.odinMidRound=C.round,CFG.odin.midHit):0))}
       /* 중지 수비 반격: 방어 카드(또는 방어 자세)를 낸 라운드에 맞으면 쌓인 되갚음 스택 × counter의 고정 피해로 바로 반격한다 (스택은 그대로, 라운드에 한 번) */
@@ -5491,7 +5518,7 @@ if(dmg>0){A.dealtR=C.round;if(C.ch.infinite){A.escN=(A.escN||0)+1;if(B.middle&&B
 
   const API={D,unknownReqs,rankCardOf,d,reseed,relux,sample,newChar,setColor,license,promote,rankLabel,applyFx,xpNext,gainXp,rollGrowth,
     wsOpen,wsEnsure,egoItemOf:egoItem,wsRename,wsSetKind,wsSetStaffKw,wsAuxStock,specialPrice,wsMelt,wsAugPick,wsAugChoose,wsAugOk,wsNeed,wsMatVal,wsHidden,
-    pRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
+    pRouteEvent,qRouteEvent,betaStart,betaFoes,setPity,setInnates,laevGear,sisSources,sisRedNameErr,setSisRedName,boxRoom,sameOk,deckCopies,sellGear,gearSellValue,canSellGear,tuneRewind,tuneRewindCost,tuneFails,sisUpChance,sisCanRevive,sisRevive,sisCraft,sisCraftInfo,sisTasteList,augPasOf,regenParts,regenTotal,cardCost,colorPasv,setColorPick,setPartnerAlias,partnerAliasErr,fleeCheck,fleeEnd,    setLegacy:fn=>{legacyFn=fn},setGhost:fn=>{ghostFn=fn},ghostOf,bondRouteOf,buyMind,mindClinicPrice,equipUp,rankMet,infiniteEvent,setInnateOpen,corpClearCheck,setStable,setStar,upItem,starItem,distStableEvent,innateUnlocks,offerPick,pickTake,pickSkip,isFinger,extraOut,tuneMax,canFingerUp,blankFate,bonCardB,giveRelic,relicChance,acceptPack,acceptPackAlt,repairStats,custKind,custNoun,custIntro,custBuild,nBlocked,wsCustom,declinePack,switchPack,packCan,renamePack,ensurePacks,bonItem,bonNeed,bonUpgrade,egoItem,egoLvFor,isN,deckMax,setSing,setWing,setPill,pillStats,renameForm,singNameErr,wingNameErr,corpType,singChips,mindMax,offerGear,canFound,officeNameErr,setOffice,officeBroker,officeCards,OKW,resolveGear,takeOffer,offerPick,pickTake,pickSkip,dropOffer,deckOut,deckIn,sideDrop,autoOffers,cardBox,boxPool,deckRoom,relicChoices,applyGrowth,earn,priceOf,sellValue,isWs,sellCard,cardPrice,equip,equipStash,equipWhy,routeShop,testPreset,slotWhy,shopAccess,canBuy,buy,canBuySpecial,buySpecial,income,money,encounter,answerOmen,meets,newGame,age,advanceYear,options,checkMod,pathMod,choose,winRewards,
     canFound,pvProfile,staffList,staffLv,staffEventPick,staffPromoEvent,repOf,repMul,officeGrade,officeYear,staffTick,staffCands,hireStaff,dismissStaff,staffOwner,staffIncome,bondEvent,gwEatFx,gwEatDue,pactBuffEvent,isFounder,equip,bloodWeapon,gwEatStash,gwEatOffer,enchant,enchantPrice,enchantable,egoItem,egoDeck,bondSweetEvent,lakeNoFlee,infGrowth,waveEv,hullOf,repairHull,supplyPrice,supplyName,supplyCount,buySupply,useSupply,bondTx,setRbTeam,infEvaCut,infYears,chooseFinger,chooseOrg,lockedOptions,nailThr,setSeongdo,familyHunter,spouseLevel,bondFill,bondData,setTri,triOk,setForm,formOk,formId,bondNameErr,setBondName,bondMarried,nameErr,swapCard,tuneGear,tuneCost,craftGear,craftCost,craftOpen,spareFor,spareOpen,spareCost,buySpare,aidCount,buyAid,critPct,lastYear,buyHeal,clinicPrice,buyAmple,ampPrice,gradeAt,gradeRaw,checkDie,setDistort,cardGrade,loseMind,gainMind,mindTier,mindStat,synOf,synTier,kidNameErr,setKidName,egoNameErr,setEgo,delCard,promoNeed,examReady,checkDc,canPromote,ptsName,career,fixedSpec,mkCombat,newRound,queue,autoPick,resolveRound,aiPlan,autoPlay,snap,fightAuto,chainSim,simulate};
   for(const k of ['choose','winRewards','rollGrowth','fightAuto','resolveRound','newRound','mkCombat','takeOffer','pickTake','answerOmen','autoPlay'])if(typeof API[k]==='function')API[k]=lucky(API[k]);
   return API;
