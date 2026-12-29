@@ -2155,7 +2155,8 @@ export function createEngine(D,{rng:rng0=Math.random}={}){
     const R0=rt&&B&&B.routes[rt];
     if(!R0)return null;
     if(R0.pick&&R0.variants)return {t:R0.meet.t,x:R0.meet.x,c:[...R0.variants.map((V,i)=>({l:V.who,h:V.pickH+' · 동반자의 이름을 정한다',ok:{t:V.meet.x,fx:{bondMeet:rt,bondVariant:i}}})),{l:B.meetNo,h:'다시 만나지 않는다',ok:{t:B.meetNoT,fx:{bondDecline:true}}}]};
-    const vi=rt==='hcorp'&&R0.variants?(ch.hw&&ch.hw.beast?1:0):R0.variants?d(R0.variants.length)-1:0,R=R0.variants?R0.variants[vi]:R0;
+    /* 혈귀: 라만차랜드 루트면 장로, 아니면 파란 머리 해결사 (2026-12 제보: 루트와 상관없이 무작위라 서로 섞였다) */
+    const vi=rt==='hcorp'&&R0.variants?(ch.hw&&ch.hw.beast?1:0):rt==='hyeolgwi'&&R0.variants?(ch.flags&&ch.flags.lamancha?1:0):R0.variants?d(R0.variants.length)-1:0,R=R0.variants?R0.variants[vi]:R0;
     const yes={l:B.meetYes,h:'동반자의 이름을 정한다 · 이후 몇 해마다 사건이 온다',ok:{t:B.meetYesT,fx:{bondMeet:rt,bondVariant:vi}}};
     /* 흑수 루트: 약한 가주 후보와의 만남은 반드시 일어난다 */
     if(rt==='hcorp'&&ch.hw&&ch.hw.beast)return {t:R.meet.t,x:R.meet.x,c:[yes]};
